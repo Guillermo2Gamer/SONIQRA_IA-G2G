@@ -22,20 +22,20 @@ package dev.sfg.orchard.mobile.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Orchard Mobile theme palette - inspired by SimpMusic visual design.
+ * SONIQRA IA theme palette: Spotify-style layout accents with FENORA translucent glass.
  * Rich dark AMOLED surfaces, vibrant accents, dynamic color overlays, and semantic tokens.
  */
 object CanopyColors {
     /** Main app background (AMOLED dark tone). */
-    val Chrome = Color(0xFF0B0E11)
+    val Chrome = Color(0xFF080A0C)
 
     /** Secondary background / surface container low. */
-    val Canvas = Color(0xFF13171F)
+    val Canvas = Color(0xFF101216)
 
     /** Card / container background. */
-    val Surface = Color(0xFF1D232D)
-    val SurfaceHover = Color(0xFF28303E)
-    val ReadoutBg = Color(0xFF222935)
+    val Surface = Color(0xFFFFFFFF).copy(alpha = 0.10f)
+    val SurfaceHover = Color(0xFFFFFFFF).copy(alpha = 0.16f)
+    val ReadoutBg = Color(0xFFFFFFFF).copy(alpha = 0.08f)
 
     /** Borders and dividers. */
     val Rule = Color(0xFFFFFFFF).copy(alpha = 0.08f)
@@ -45,7 +45,7 @@ object CanopyColors {
     val Eyebrow = Color(0xFF9AA7B4)
 
     /** Primary brand accent (vivid mint green). */
-    val Accent = Color(0xFF2FDF93)
+    val Accent = Color(0xFF1ED760)
     val AccentDeep = Color(0xFF0E6B45)
 
     /** Secondary brand accent (soft electric blue). */
@@ -78,8 +78,8 @@ object CanopyColors {
     val GlassOverlay = Color(0xFF10141C)
 
     /** Subtle architectural glass perimeter borders. */
-    val GlassBorder = Color(0xFFFFFFFF).copy(alpha = 0.10f)
-    val GlassBorderHighlight = Color(0xFFFFFFFF).copy(alpha = 0.22f)
+    val GlassBorder = Color(0xFFFFFFFF).copy(alpha = 0.16f)
+    val GlassBorderHighlight = Color(0xFFFFFFFF).copy(alpha = 0.30f)
 
     val Warning = Color(0xFFFFC46B)
     val Danger = Color(0xFFFF746D)
