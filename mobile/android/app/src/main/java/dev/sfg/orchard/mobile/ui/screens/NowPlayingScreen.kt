@@ -159,7 +159,9 @@ fun NowPlayingScreen(
     // served by the stacked layout it already has.
     val isFoldable = isFoldableActive()
     val wideLayout = with(LocalDensity.current) {
-        LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
+        val size = LocalWindowInfo.current.containerSize
+        val w = size.width.toDp(); val h = size.height.toDp()
+        w >= 840.dp || (w > h && w >= 560.dp)
     }
     // Tabletop frames ordinary covers in the upright half; Apple's tall art bleeds as on a phone.
     val framedCover = wideLayout || (tabletop != null && !hasTabletopTallArt(track, animatedArtworkEnabled))

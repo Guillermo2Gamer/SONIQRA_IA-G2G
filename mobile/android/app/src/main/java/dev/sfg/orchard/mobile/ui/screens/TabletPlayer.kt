@@ -188,7 +188,7 @@ fun TabletPlayerBody(
     val stageUrl = track.animatedArtworkVerticalUrl.takeIf {
         animatedArtworkEnabled && it.isNotBlank() && panel != PlayerPanel.NONE && activeProgress !in 0.001f..0.999f
     }.orEmpty()
-    val staged = stageUrl.isNotEmpty()
+    val staged = false // SONIQRA: animated artwork stays inside the left cover, never full-bleed over controls
     val stageAlpha by animateFloatAsState(if (staged) 1f else 0f, tween(900, easing = FastOutSlowInEasing), label = "TabletStage")
     var stageAspect by remember(stageUrl) { mutableStateOf(9f / 16f) }
 
@@ -218,7 +218,7 @@ fun TabletPlayerBody(
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             PlayerTopHandle(onDismiss = onBack, modifier = modifier.graphicsLayer { alpha = chrome })
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val margin = maxOf(40.dp, maxWidth * 0.05f)
+                val margin = maxOf(20.dp, maxWidth * 0.04f)
                 val solo = maxWidth - margin * 2
                 val left = maxWidth * (0.46f - 0.12f * focus) - margin
                 val column = minOf(PlayerColumnMax, solo + (left - solo) * split)
@@ -227,7 +227,7 @@ fun TabletPlayerBody(
                 val paneX = maxWidth * (0.5f - 0.12f * focus)
                 // On a fold the cover keeps its size through autohide; resizing it there looks jumpy.
                 val grow = if (crease) 0f else idle
-                val coverMax = PlayerCoverMax + 120.dp * grow * (1f - split) - 140.dp * focus * split
+                val coverMax = minOf(PlayerCoverMax, maxHeight * 0.42f, column)
                 val vertical = minOf(40.dp, maxHeight * 0.06f)
 
                 Column(
@@ -383,8 +383,8 @@ fun TabletPlayerBody(
     }
 }
 
-private val PlayerColumnMax = 560.dp
-private val PlayerCoverMax = 520.dp
+private val PlayerColumnMax = 420.dp
+private val PlayerCoverMax = 320.dp
 private val CreaseGap = 28.dp
 
 /** Dissolves the top and bottom edges of a scrolling panel. */

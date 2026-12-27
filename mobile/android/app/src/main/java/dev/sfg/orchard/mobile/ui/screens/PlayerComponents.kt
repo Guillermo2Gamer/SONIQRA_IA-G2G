@@ -275,8 +275,8 @@ fun TrackInfoRow(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 22.sp,
                             ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2,
+                        overflow = TextOverflow.Visible,
                         color = Color.White,
                         modifier =
                             Modifier.weight(1f, fill = false)
