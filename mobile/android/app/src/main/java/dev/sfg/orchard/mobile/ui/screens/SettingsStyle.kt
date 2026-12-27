@@ -44,11 +44,11 @@ import androidx.compose.ui.unit.dp
 
 /** Settings palette, shared with the desktop settings dialog so both read as one app. */
 internal object SettingsStyle {
-    val Panel = Color(0x0AFFFFFF)
-    val PanelBorder = Color(0x1CFFFFFF)
+    val Panel = Color(0x1AFFFFFF)
+    val PanelBorder = Color(0x40FFFFFF)
     val Divider = Color(0x12FFFFFF)
-    val Tile = Color(0x12FFFFFF)
-    val TileBorder = Color(0x10FFFFFF)
+    val Tile = Color(0x1FFFFFFF)
+    val TileBorder = Color(0x33FFFFFF)
     val TileIcon = Color(0xFFA8CDB6)
     val Title = Color(0xFFF0EEE7)
     val Description = Color(0xFFA3ADA5)

@@ -31,19 +31,15 @@ object MobileChangelog {
     const val CURRENT_VERSION = BuildConfig.VERSION_NAME
     const val CURRENT_CODENAME = BuildConfig.CODENAME
 
-    val CURRENT_CALLOUT: ReleaseCallout? = ReleaseCallout(
-        title = "Follow Orchard on Discord",
-        text = "Join the Orchard Discord for all future updates, including release announcements and links to new downloads.",
-        action = "Join Discord",
-        url = DISCORD_INVITE_URL,
-    )
+    val CURRENT_CALLOUT: ReleaseCallout? = null
 
     val CURRENT_RELEASE_NOTES =
         """
-        ### Final update for this version of Orchard
+        ### SONIQRA IA
 
-        - **Future updates**: Join the Orchard Discord at https://discord.com/invite/bBSrkYu4yV or from Settings, About.
-        - **Orchard Mobile v2**: The app is being rewritten for Android and iOS on a new codebase with Adaptive Mix v2, a new updater, and performance optimizations.
+        - **Cambiar tema**: elige el color de la app en Ajustes, Apariencia.
+        - **Vidrio translúcido**: superficies de cristal sobre el color de tu tema.
+        - **Español**: bienvenida y ajustes en español.
         """
             .trimIndent()
 }

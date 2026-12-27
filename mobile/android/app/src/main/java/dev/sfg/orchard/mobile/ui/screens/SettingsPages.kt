@@ -21,6 +21,9 @@ package dev.sfg.orchard.mobile.ui.screens
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -148,7 +151,7 @@ internal fun AppearancePage(
     onSettings: (OrchardSettings) -> Unit,
     onHomeLayout: () -> Unit,
 ) {
-    SectionLabel("Colours")
+    SectionLabel("Cambiar tema")
     SettingsPanel(index = 1) { ColourSourceRow(settings, onSettings) }
 
     SectionLabel("Home", 2)
@@ -196,51 +199,73 @@ internal fun AppearancePage(
     }
 }
 
-/** Orchard palette or the wallpaper palette, with a swatch strip previewing the choice. */
+/** SONIQRA theme picker: preset colours plus a custom hue, persisted in settings. */
 @Composable
 private fun ColourSourceRow(settings: OrchardSettings, onSettings: (OrchardSettings) -> Unit) {
-    val context = LocalContext.current
-    val system = settings.useSystemColors
-    val swatches = remember(system) {
-        if (!system) {
-            orchardSwatches
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            dynamicDarkColorScheme(context).let {
-                listOf(it.primary, it.secondary, it.tertiary, it.primaryContainer, it.secondaryContainer)
-            }
-        } else {
-            emptyList()
-        }
+    val selected = settings.themeAccentArgb
+    var hue by androidx.compose.runtime.remember(selected) {
+        androidx.compose.runtime.mutableFloatStateOf(
+            if (selected != 0) {
+                val hsv = FloatArray(3)
+                android.graphics.Color.colorToHSV(selected, hsv)
+                hsv[0]
+            } else 140f,
+        )
     }
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             RowIcon(Icons.Rounded.Palette)
             Column {
-                RowTitle("Colour source")
-                RowSubtitle(if (system) "Match your wallpaper" else "The Orchard green palette")
+                RowTitle("Cambiar tema")
+                RowSubtitle("Elige el color de SONIQRA; el vidrio translúcido se tiñe con él")
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
-            SettingsSegmented(
-                options = listOf(false to "Orchard green", true to "System colours"),
-                selected = system,
-                onSelect = { onSettings(settings.copy(useSystemColors = it)) },
-            )
-            if (swatches.isEmpty()) {
-                Text("System colours need Android 12 or newer", color = SettingsStyle.Description, fontSize = 13.sp)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    swatches.forEach {
-                        androidx.compose.foundation.layout.Box(
-                            Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .background(it, RoundedCornerShape(12.dp))
-                                .border(1.dp, SettingsStyle.TileBorder, RoundedCornerShape(12.dp)),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(top = 16.dp),
+        ) {
+            dev.sfg.orchard.mobile.ui.theme.SoniqraThemePresets.forEach { (name, color) ->
+                val argb = color.toArgb()
+                val isSelected = selected == argb
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .size(38.dp)
+                        .background(color, androidx.compose.foundation.shape.CircleShape)
+                        .border(
+                            if (isSelected) 3.dp else 1.dp,
+                            if (isSelected) Color.White else Color.White.copy(alpha = 0.35f),
+                            androidx.compose.foundation.shape.CircleShape,
                         )
-                    }
-                }
+                        .clickable { onSettings(settings.copy(themeAccentArgb = argb, useSystemColors = false)) },
+                )
             }
+        }
+        Text(
+            "Color personalizado",
+            color = SettingsStyle.Title,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(top = 18.dp),
+        )
+        androidx.compose.material3.Slider(
+            value = hue,
+            onValueChange = { value ->
+                hue = value
+                val argb = android.graphics.Color.HSVToColor(floatArrayOf(value, 0.85f, 1f))
+                onSettings(settings.copy(themeAccentArgb = argb, useSystemColors = false))
+            },
+            valueRange = 0f..360f,
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))),
+                activeTrackColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))),
+                inactiveTrackColor = Color.White.copy(alpha = 0.20f),
+            ),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+            SettingsSegmented(
+                options = listOf(false to "Tema SONIQRA", true to "Colores del sistema"),
+                selected = settings.useSystemColors,
+                onSelect = { onSettings(settings.copy(useSystemColors = it, themeAccentArgb = if (it) 0 else settings.themeAccentArgb)) },
+            )
         }
     }
 }

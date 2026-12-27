@@ -19,7 +19,11 @@
 
 package dev.sfg.orchard.mobile.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -47,14 +51,14 @@ private val OrchardColorScheme = darkColorScheme(
     secondary = CanopyColors.SecondaryAccent,
     onSecondary = Color.Black,
     tertiary = CanopyColors.Favorite,
-    background = CanopyColors.Chrome,
+    background = Color.Transparent,
     onBackground = CanopyColors.Text,
-    surface = CanopyColors.Canvas,
+    surface = Color.White.copy(alpha = 0.10f),
     onSurface = CanopyColors.Text,
-    surfaceVariant = CanopyColors.Surface,
+    surfaceVariant = Color.White.copy(alpha = 0.14f),
     onSurfaceVariant = CanopyColors.Muted,
-    outline = CanopyColors.Rule,
-    outlineVariant = CanopyColors.RuleStrong,
+    outline = Color.White.copy(alpha = 0.22f),
+    outlineVariant = Color.White.copy(alpha = 0.32f),
     error = CanopyColors.Danger,
 )
 
@@ -167,14 +171,26 @@ private val OrchardTypography = Typography(
  */
 val LocalAccent = staticCompositionLocalOf { CanopyColors.Accent }
 
+/** SONIQRA theme colours the user can pick; the last word is always theirs. */
+val SoniqraThemePresets: List<Pair<String, Color>> = listOf(
+    "Verde" to Color(0xFF1ED760),
+    "Rosa" to Color(0xFFFF2D78),
+    "Morado" to Color(0xFF8B46FF),
+    "Azul" to Color(0xFF2D9CDB),
+    "Cian" to Color(0xFF00E5FF),
+    "Naranja" to Color(0xFFFF8A3D),
+    "Dorado" to Color(0xFFFFC94D),
+    "Rojo" to Color(0xFFFF4757),
+)
+
 @Composable
-fun OrchardTheme(useSystemColors: Boolean = false, content: @Composable () -> Unit) {
+fun OrchardTheme(useSystemColors: Boolean = false, themeAccentArgb: Int = 0, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val accent = remember(useSystemColors) {
-        if (useSystemColors) {
-            dynamicDarkColorScheme(context).primary.legibleOnDarkChrome()
-        } else {
-            CanopyColors.Accent
+    val accent = remember(useSystemColors, themeAccentArgb) {
+        when {
+            themeAccentArgb != 0 -> Color(themeAccentArgb).legibleOnDarkChrome()
+            useSystemColors -> dynamicDarkColorScheme(context).primary.legibleOnDarkChrome()
+            else -> CanopyColors.Accent
         }
     }
 
@@ -183,8 +199,26 @@ fun OrchardTheme(useSystemColors: Boolean = false, content: @Composable () -> Un
             colorScheme = OrchardColorScheme.copy(primary = accent, secondary = accent),
             typography = OrchardTypography,
             shapes = OrchardShapes,
-            content = content,
-        )
+        ) {
+            // FENORA-style glass needs colour behind the panes: a living gradient in the
+            // chosen theme colour, never flat black.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(accent.copy(alpha = 0.42f), Color(0xFF0B0E14), accent.copy(alpha = 0.20f)),
+                    ),
+                ),
+            ) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.radialGradient(
+                            listOf(accent.copy(alpha = 0.30f), Color.Transparent),
+                        ),
+                    ),
+                )
+                content()
+            }
+        }
     }
 }
 

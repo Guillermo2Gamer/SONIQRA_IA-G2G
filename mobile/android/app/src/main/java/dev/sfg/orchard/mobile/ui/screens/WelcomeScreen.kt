@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -75,7 +76,11 @@ fun WelcomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CanopyColors.Chrome),
+            .background(
+                Brush.verticalGradient(
+                    listOf(LocalAccent.current.copy(alpha = 0.42f), Color(0xFF0B0E14), LocalAccent.current.copy(alpha = 0.20f)),
+                ),
+            ),
     ) {
         Column(
             modifier = Modifier
@@ -147,7 +152,7 @@ fun WelcomeScreen(
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        "Get Started",
+                        "Empezar",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.width(8.dp))

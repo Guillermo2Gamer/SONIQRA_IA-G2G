@@ -71,6 +71,7 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
                 audioQuality = storedAudioQuality(values[AUDIO_QUALITY], values[APPLE_MUSIC_ATMOS] == true),
                 cellularAudioQuality = storedAudioQuality(values[CELLULAR_AUDIO_QUALITY], values[APPLE_MUSIC_ATMOS] == true),
                 useSystemColors = values[SYSTEM_COLORS] ?: false,
+                themeAccentArgb = values[THEME_ACCENT] ?: 0,
                 animatedBackground = values[ANIMATED_BACKGROUND] ?: false,
                 backdropSpeed = values[BACKDROP_SPEED] ?: OrchardSettings.DEFAULT_BACKDROP_SPEED,
                 backdropIntensity = values[BACKDROP_INTENSITY] ?: OrchardSettings.DEFAULT_BACKDROP_INTENSITY,
@@ -153,6 +154,7 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
                 it[CELLULAR_AUDIO_QUALITY] = value.cellularAudioQuality.name
                 it.remove(APPLE_MUSIC_ATMOS)
                 it[SYSTEM_COLORS] = value.useSystemColors
+                it[THEME_ACCENT] = value.themeAccentArgb
                 it[ANIMATED_BACKGROUND] = value.animatedBackground
                 it[BACKDROP_SPEED] = value.backdropSpeed
                 it[BACKDROP_INTENSITY] = value.backdropIntensity
@@ -300,6 +302,7 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
         val LYRIC_TRANSLATION_ENDPOINT = stringPreferencesKey("lyric_translation_endpoint")
         val APPLE_MUSIC_ATMOS = booleanPreferencesKey("apple_music_atmos")
         val SYSTEM_COLORS = booleanPreferencesKey("system_colors")
+        val THEME_ACCENT = intPreferencesKey("soniqra_theme_accent")
         val ANIMATED_BACKGROUND = booleanPreferencesKey("animated_background")
         val BACKDROP_SPEED = floatPreferencesKey("backdrop_speed")
         val BACKDROP_INTENSITY = floatPreferencesKey("backdrop_intensity")

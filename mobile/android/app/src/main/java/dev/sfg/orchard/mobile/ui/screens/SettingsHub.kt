@@ -131,9 +131,9 @@ internal fun SettingsHub(
         PageRow(SettingsPage.Mixing, if (settings.crossfadeEnabled) "Crossfade on" else "Crossfade off", onOpen)
     }
 
-    SectionLabel("Look & feel", 6)
+    SectionLabel("Apariencia", 6)
     SettingsPanel(index = 7) {
-        PageRow(SettingsPage.Appearance, if (settings.useSystemColors) "System colours" else "Orchard green", onOpen)
+        PageRow(SettingsPage.Appearance, if (settings.themeAccentArgb != 0) "Tema personalizado" else if (settings.useSystemColors) "Colores del sistema" else "Tema SONIQRA", onOpen)
         PanelDivider()
         PageRow(SettingsPage.Artwork, if (settings.animatedArtwork) "Animated" else "Still", onOpen)
         PanelDivider()

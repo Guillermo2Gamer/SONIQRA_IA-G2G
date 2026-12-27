@@ -85,6 +85,8 @@ import dev.sfg.orchard.mobile.model.visibleAudioQuality
 import dev.sfg.orchard.mobile.model.OrchardSettings
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
+import dev.sfg.orchard.mobile.ui.theme.SoniqraThemePresets
+import androidx.compose.ui.graphics.toArgb
 import kotlin.math.roundToInt
 
 @Composable
@@ -128,7 +130,7 @@ internal fun WelcomeHeroHeader() {
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = "Welcome to Orchard",
+            text = "Bienvenido a SONIQRA IA",
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 28.sp,
@@ -141,7 +143,7 @@ internal fun WelcomeHeroHeader() {
         Spacer(Modifier.height(6.dp))
 
         Text(
-            text = "Personalize your sound, visuals, and music experience",
+            text = "Personaliza tu sonido, tus visuales y tu música",
             style = MaterialTheme.typography.bodyLarge,
             color = CanopyColors.Muted,
             textAlign = TextAlign.Center,
@@ -157,8 +159,8 @@ internal fun WelcomeAuthSection(
     onSignOut: () -> Unit,
 ) {
     WelcomeSectionCard(
-        title = "YouTube Music Account",
-        subtitle = "Connect to sync your library, likes, and recommendations",
+        title = "Cuenta de YouTube Music",
+        subtitle = "Conéctala para sincronizar tu biblioteca, me gusta y recomendaciones",
     ) {
         val isSignedIn = auth is AuthState.SignedIn
         val avatarUrl = (auth as? AuthState.SignedIn)?.avatarUrl.orEmpty()
@@ -198,12 +200,12 @@ internal fun WelcomeAuthSection(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isSignedIn) displayName else "Not Connected",
+                    text = if (isSignedIn) displayName else "No conectado",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Text,
                 )
                 Text(
-                    text = if (isSignedIn) "Signed in and ready to stream" else "Guest mode active",
+                    text = if (isSignedIn) "Sesión iniciada, listo para escuchar" else "Modo invitado activo",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isSignedIn) LocalAccent.current else CanopyColors.Muted,
                 )
@@ -217,7 +219,7 @@ internal fun WelcomeAuthSection(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                 ) {
-                    Text("Sign out / Switch account", color = CanopyColors.Danger)
+                    Text("Cerrar sesión / Cambiar cuenta", color = CanopyColors.Danger)
                 }
             } else {
                 Button(
@@ -229,7 +231,7 @@ internal fun WelcomeAuthSection(
                     ),
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                 ) {
-                    Text("Sign in with YouTube Music", fontWeight = FontWeight.Bold)
+                    Text("Iniciar sesión con YouTube Music", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -243,32 +245,48 @@ internal fun WelcomeVisualsSection(
     onUpdateSettings: (OrchardSettings) -> Unit,
 ) {
     WelcomeSectionCard(
-        title = "Visuals & Appearance",
-        subtitle = "Customize ambient lighting and animated artwork",
+        title = "Visuales y apariencia",
+        subtitle = "Personaliza la luz ambiental, el vidrio y el color del tema",
     ) {
         WelcomeToggleRow(
             icon = Icons.Rounded.Gradient,
-            title = "Animated Background",
-            subtitle = "Drifting cover colors behind the app",
+            title = "Fondo animado",
+            subtitle = "Colores de la portada flotando detrás de la app",
             checked = settings.animatedBackground,
             onChecked = { onUpdateSettings(settings.copy(animatedBackground = it)) },
         )
         WelcomeDivider()
         WelcomeToggleRow(
             icon = Icons.Rounded.Image,
-            title = "Animated Artwork",
-            subtitle = "Play dynamic motion artwork for supported tracks",
+            title = "Portadas animadas",
+            subtitle = "Portadas en movimiento en canciones compatibles",
             checked = settings.animatedArtwork,
             onChecked = { onUpdateSettings(settings.copy(animatedArtwork = it)) },
         )
         WelcomeDivider()
         WelcomeToggleRow(
             icon = Icons.Rounded.Palette,
-            title = "System Colours",
-            subtitle = "Match accent colors to your device wallpaper",
+            title = "Colores del sistema",
+            subtitle = "Usa los colores de tu fondo de pantalla",
             checked = settings.useSystemColors,
-            onChecked = { onUpdateSettings(settings.copy(useSystemColors = it)) },
+            onChecked = { onUpdateSettings(settings.copy(useSystemColors = it, themeAccentArgb = if (it) 0 else settings.themeAccentArgb)) },
         )
+        WelcomeDivider()
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text("Cambiar tema", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = CanopyColors.Text)
+            Text("Elige el color de SONIQRA; el vidrio se tiñe con él", style = MaterialTheme.typography.bodySmall, color = CanopyColors.Muted)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SoniqraThemePresets.forEach { (name, color) ->
+                    val selected = settings.themeAccentArgb == color.toArgb()
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(color, CircleShape)
+                            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.35f), CircleShape)
+                            .clickable { onUpdateSettings(settings.copy(themeAccentArgb = color.toArgb(), useSystemColors = false)) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -278,13 +296,13 @@ internal fun WelcomeCrossfadeSection(
     onUpdateSettings: (OrchardSettings) -> Unit,
 ) {
     WelcomeSectionCard(
-        title = "Crossfade & Transitions",
-        subtitle = "Seamless blending between tracks",
+        title = "Crossfade y transiciones",
+        subtitle = "Mezcla suave entre canciones",
     ) {
         WelcomeToggleRow(
             icon = Icons.Rounded.MultipleStop,
-            title = "Crossfade Playback",
-            subtitle = if (settings.crossfadeEnabled) "Tracks blend for ${settings.crossfadeSeconds}s" else "Smooth transition between songs",
+            title = "Reproducción con crossfade",
+            subtitle = if (settings.crossfadeEnabled) "Las canciones se mezclan por ${settings.crossfadeSeconds}s" else "Transición suave entre canciones",
             checked = settings.crossfadeEnabled,
             onChecked = { onUpdateSettings(settings.copy(crossfadeEnabled = it)) },
         )
@@ -297,12 +315,12 @@ internal fun WelcomeCrossfadeSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Duration",
+                        "Duración",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = CanopyColors.Text,
                     )
                     Text(
-                        "${settings.crossfadeSeconds} seconds",
+                        "${settings.crossfadeSeconds} segundos",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         color = LocalAccent.current,
                     )
@@ -324,7 +342,7 @@ internal fun WelcomeCrossfadeSection(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    "Transition Type",
+                    "Tipo de transición",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = CanopyColors.Text,
                 )
@@ -338,16 +356,16 @@ internal fun WelcomeCrossfadeSection(
                 ) {
                     val smart = settings.smartCrossfade
                     WelcomeOptionChip(
-                        title = "Adaptive mix",
-                        subtitle = "Beat-matched overlap",
+                        title = "Mezcla adaptativa",
+                        subtitle = "Empalme al ritmo",
                         icon = Icons.Rounded.AutoAwesome,
                         selected = smart,
                         modifier = Modifier.weight(1f),
                         onClick = { onUpdateSettings(settings.copy(smartCrossfade = true)) },
                     )
                     WelcomeOptionChip(
-                        title = "Standard",
-                        subtitle = "Linear volume ramp",
+                        title = "Estándar",
+                        subtitle = "Volumen lineal",
                         icon = Icons.Rounded.GraphicEq,
                         selected = !smart,
                         modifier = Modifier.weight(1f),
@@ -368,13 +386,13 @@ internal fun WelcomeQualityAndStorageSection(
     val linked = LocalQobuzLinked.current
     val quality = visibleAudioQuality(settings.audioQuality, atmosAvailable, linked)
     WelcomeSectionCard(
-        title = "Audio Quality & Cache",
-        subtitle = "Streaming fidelity and offline cache limit",
+        title = "Calidad de audio y caché",
+        subtitle = "Calidad de reproducción y límite sin conexión",
     ) {
         WelcomeToggleRow(
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
-            title = "Exponential volume",
-            subtitle = "Finer control at low volumes with the media-volume buttons",
+            title = "Volumen exponencial",
+            subtitle = "Control más fino a volumen bajo con los botones",
             checked = settings.exponentialVolumeEnabled,
             onChecked = { onUpdateSettings(settings.copy(exponentialVolumeEnabled = it)) },
         )
@@ -385,7 +403,7 @@ internal fun WelcomeQualityAndStorageSection(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        "Streaming Quality",
+                        "Calidad de reproducción",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = CanopyColors.Text,
                     )
@@ -443,12 +461,12 @@ internal fun WelcomeQualityAndStorageSection(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Audio Cache Size",
+                        "Tamaño de caché de audio",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = CanopyColors.Text,
                     )
                     Text(
-                        "Store up to ${formatCacheSize(steps[index])} of played music",
+                        "Guarda hasta ${formatCacheSize(steps[index])} de música reproducida",
                         style = MaterialTheme.typography.bodySmall,
                         color = CanopyColors.Muted,
                     )

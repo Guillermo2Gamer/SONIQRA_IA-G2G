@@ -57,7 +57,7 @@ class MainActivity : FragmentActivity() {
         requestNotificationPermission()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            OrchardTheme(useSystemColors = settings.useSystemColors) {
+            OrchardTheme(useSystemColors = settings.useSystemColors, themeAccentArgb = settings.themeAccentArgb) {
                 OrchardApp(viewModel)
             }
         }

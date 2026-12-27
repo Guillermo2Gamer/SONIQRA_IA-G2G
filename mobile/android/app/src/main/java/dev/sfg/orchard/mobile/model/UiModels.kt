@@ -81,6 +81,8 @@ data class OrchardSettings(
     val cellularAudioQuality: AudioQuality = AudioQuality.HIGH,
     /** Take the accent from the system's wallpaper palette instead of Orchard's own green. */
     val useSystemColors: Boolean = false,
+    /** SONIQRA theme accent chosen by the user as ARGB; 0 = default/system. */
+    val themeAccentArgb: Int = 0,
     /** Let the artwork-tinted background drift instead of holding still between tracks. */
     val animatedBackground: Boolean = false,
     val backdropSpeed: Float = DEFAULT_BACKDROP_SPEED,

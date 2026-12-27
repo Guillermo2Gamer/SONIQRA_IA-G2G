@@ -55,7 +55,6 @@ import dev.sfg.orchard.mobile.model.PlaybackTarget
 import androidx.compose.ui.graphics.Color
 import dev.sfg.orchard.mobile.ui.components.ArtworkBackdrop
 import dev.sfg.orchard.mobile.ui.components.CanopyReadout
-import dev.sfg.orchard.mobile.ui.components.FinalUpdateNotice
 import dev.sfg.orchard.mobile.ui.components.OrchardDock
 import dev.sfg.orchard.mobile.ui.components.rememberDockCollapse
 import dev.sfg.orchard.mobile.ui.components.SongShareBottomSheet
@@ -102,7 +101,6 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     val warning by viewModel.warning.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val releaseNotesPending by viewModel.releaseNotes.pending.collectAsStateWithLifecycle()
-    val finalNoticePending by viewModel.releaseNotes.finalNoticePending.collectAsStateWithLifecycle()
     val transitionMarker by viewModel.transitionMarker.collectAsStateWithLifecycle()
     val nonMusicSegment = viewModel.nonMusicSegment.collectAsStateWithLifecycle()
     val nonMusicSkip = remember(viewModel) {
@@ -168,8 +166,9 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     // Sampled once here and handed to both the wash and the glass panes, so the cover the app is
     // tinted by and the cover its panes are tinted by can never disagree.
     val backdropPalette = rememberArtworkPalette(activeCoverUrl)
+    val chosenAccent = if (settings.themeAccentArgb != 0) Color(settings.themeAccentArgb) else null
     val glassTint = animateColorAsState(
-        targetValue = backdropPalette.accent,
+        targetValue = chosenAccent ?: backdropPalette.accent,
         animationSpec = tween(900),
         label = "GlassTint",
     )
@@ -221,7 +220,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 Box(Modifier.fillMaxSize().then(if (chromeHidden) Modifier else Modifier.glassSceneSource(glassScene))) {
                     Box(Modifier.fillMaxSize().glassWashSource(glassScene)) {
                         ArtworkBackdrop(
-                            palette = backdropPalette,
+                            palette = if (chosenAccent != null) backdropPalette.copy(accent = chosenAccent, top = chosenAccent, bottom = chosenAccent) else backdropPalette,
                             animated = settings.animatedBackground,
                         )
                         // Home, Settings and Library wear the current song; the shader idles once playback pauses.
@@ -344,7 +343,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         .zIndex(100f),
                 )
 
-                if (!finalNoticePending) {
+                run {
                     dev.sfg.orchard.mobile.ui.components.UpdateDialog(
                         state = updateState,
                         onInstall = viewModel::installUpdate,
@@ -361,15 +360,11 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             }
         }
 
-        if (finalNoticePending) {
-            FinalUpdateNotice(onAcknowledged = viewModel.releaseNotes::acknowledgeFinalNotice)
-        } else {
-            shareState?.let { state ->
-                SongShareBottomSheet(
-                    state = state,
-                    onDismiss = viewModel::dismissShare,
-                )
-            }
+        shareState?.let { state ->
+            SongShareBottomSheet(
+                state = state,
+                onDismiss = viewModel::dismissShare,
+            )
         }
     }
 }
