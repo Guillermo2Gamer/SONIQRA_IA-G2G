@@ -64,7 +64,7 @@ import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
-internal val HomeCardWidth = 104.dp
+internal val HomeCardWidth = 88.dp
 
 /**
  * Vertical rounded card for "Recently played" section.
@@ -119,13 +119,13 @@ internal fun GlassRecentlyPlayedCard(
 internal fun CircularArtistCard(item: CatalogItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(88.dp)
+            .width(72.dp)
             .bounceClickable(pressedScale = 0.9f, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(80.dp)
+                .size(64.dp)
                 .clip(CircleShape)
         ) {
             ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 999)

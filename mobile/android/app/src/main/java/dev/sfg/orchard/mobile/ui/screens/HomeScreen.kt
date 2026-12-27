@@ -138,7 +138,7 @@ fun HomeScreen(data: HomeData) {
                                         modifier = Modifier.weight(1f).clickable { data.open(item) },
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            ArtworkTile(item.artworkUrl, item.title, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), 12)
+                                            ArtworkTile(item.artworkUrl, item.title, Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)), 12)
                                             Text(
                                                 item.title,
                                                 color = CanopyColors.Text,
