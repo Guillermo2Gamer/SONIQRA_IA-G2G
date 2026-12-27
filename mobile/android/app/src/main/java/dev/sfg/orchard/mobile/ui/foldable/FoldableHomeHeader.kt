@@ -21,6 +21,7 @@
 package dev.sfg.orchard.mobile.ui.foldable
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,20 +47,23 @@ import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 internal fun FoldableHomeHeader(auth: AuthState, onProfile: () -> Unit) {
     val name = (auth as? AuthState.SignedIn)?.displayName.orEmpty()
     val avatarUrl = (auth as? AuthState.SignedIn)?.avatarUrl.orEmpty()
+    Column {
     Row(
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 22.dp),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = "Home",
+            text = "Escuchar ahora",
             style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
             color = CanopyColors.Text,
         )
         ProfileAvatar(
             url = avatarUrl,
-            name = name.ifBlank { "Account" },
+            name = name.ifBlank { "Cuenta" },
             modifier = Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onProfile),
         )
+    }
+    dev.sfg.orchard.mobile.ui.screens.SoniqraHomeChips()
     }
 }

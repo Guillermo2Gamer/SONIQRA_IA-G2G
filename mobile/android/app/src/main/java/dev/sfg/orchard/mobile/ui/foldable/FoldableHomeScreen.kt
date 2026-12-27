@@ -58,7 +58,7 @@ private fun topPicks(data: HomeData): List<TopPick> {
             (it is CatalogItem.Record || it is CatalogItem.Collection) && it.artworkUrl.isNotBlank() && !isLikedMusic(it)
         }
     val picks = data.sections.mapNotNull { section -> lead(section.items)?.let { TopPick(section.title, it) } }
-    val library = data.playlists.filter { it.artworkUrl.isNotBlank() && !isLikedMusic(it) }.map { TopPick("Your Playlists", it) }
+    val library = data.playlists.filter { it.artworkUrl.isNotBlank() && !isLikedMusic(it) }.map { TopPick("Tus playlists", it) }
     return (picks + library).distinctBy { it.item.stableId }.take(MAX_PICKS)
 }
 
@@ -95,7 +95,7 @@ fun FoldableHomeScreen(data: HomeData) {
             }
 
             if (data.state is LoadState.Loading) {
-                item { HomeSectionShimmer(title = "Loading...") }
+                item { HomeSectionShimmer(title = "Cargando...") }
             }
 
             data.layout.forEach { config ->
@@ -106,7 +106,7 @@ fun FoldableHomeScreen(data: HomeData) {
                         if (offline) return@forEach
                         val items = data.playlists.filter { it.playlist.trackCount != 0 }
                         if (items.isNotEmpty()) {
-                            foldableRail("Your Playlists", items, data.seeAll("Your Playlists", items), openCatalogItem)
+                            foldableRail("Tus playlists", items, data.seeAll("Tus playlists", items), openCatalogItem)
                         }
                     }
 
@@ -114,7 +114,7 @@ fun FoldableHomeScreen(data: HomeData) {
                         if (offline) return@forEach
                         val items = data.artists
                         if (items.isNotEmpty()) {
-                            foldableRail("Keep listening", items, data.seeAll("Keep listening", items), openCatalogItem)
+                            foldableRail("Sigue escuchando", items, data.seeAll("Sigue escuchando", items), openCatalogItem)
                         }
                     }
 
@@ -122,7 +122,7 @@ fun FoldableHomeScreen(data: HomeData) {
                         if (offline) return@forEach
                         val items = data.topSongs.map { CatalogItem.Song(it) }
                         if (items.isNotEmpty()) {
-                            foldableSongShelf("Top Songs", items, available, data.seeAll("Top Songs", items), openCatalogItem)
+                            foldableSongShelf("Canciones top", items, available, data.seeAll("Canciones top", items), openCatalogItem)
                         }
                     }
 
@@ -143,28 +143,28 @@ fun FoldableHomeScreen(data: HomeData) {
                     BuiltInHomeSection.DOWNLOADED_PLAYLISTS -> {
                         val items = data.offlinePlaylists
                         if (items.isNotEmpty()) {
-                            foldableRail("Downloaded Playlists", items, data.seeAll("Downloaded Playlists", items), openCatalogItem)
+                            foldableRail("Playlists descargadas", items, data.seeAll("Playlists descargadas", items), openCatalogItem)
                         }
                     }
 
                     BuiltInHomeSection.DOWNLOADED_ARTISTS -> {
                         val items = data.offlineArtists
                         if (items.isNotEmpty()) {
-                            foldableRail("Downloaded Artists", items, data.seeAll("Downloaded Artists", items), openCatalogItem)
+                            foldableRail("Artistas descargados", items, data.seeAll("Artistas descargados", items), openCatalogItem)
                         }
                     }
 
                     BuiltInHomeSection.DOWNLOADED_ALBUMS -> {
                         val items = data.offlineAlbums
                         if (items.isNotEmpty()) {
-                            foldableRail("Downloaded Albums", items, data.seeAll("Downloaded Albums", items), openCatalogItem)
+                            foldableRail("Álbumes descargados", items, data.seeAll("Álbumes descargados", items), openCatalogItem)
                         }
                     }
 
                     BuiltInHomeSection.DOWNLOADED_SONGS -> {
                         if (data.downloadedTracks.isNotEmpty()) {
                             val items = data.downloadedTracks.map { CatalogItem.Song(it) }
-                            foldableSongShelf("Downloaded Songs", items, available, data.seeAll("Downloaded Songs", items), openCatalogItem)
+                            foldableSongShelf("Canciones descargadas", items, available, data.seeAll("Canciones descargadas", items), openCatalogItem)
                         }
                     }
                 }

@@ -19,6 +19,7 @@
 
 package dev.sfg.orchard.mobile.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +64,7 @@ import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
-internal val HomeCardWidth = 156.dp
+internal val HomeCardWidth = 104.dp
 
 /**
  * Vertical rounded card for "Recently played" section.
@@ -73,18 +74,20 @@ internal fun GlassRecentlyPlayedCard(
     item: CatalogItem,
     onClick: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .width(HomeCardWidth)
-            .bounceClickable(pressedScale = 0.93f, onClick = onClick)
+    Surface(
+        color = Color.White.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.width(HomeCardWidth).bounceClickable(pressedScale = 0.93f, onClick = onClick),
     ) {
+    Column(Modifier.padding(8.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(14.dp))
         ) {
-            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 24)
+            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 14)
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -105,6 +108,7 @@ internal fun GlassRecentlyPlayedCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
     }
 }
 
@@ -140,7 +144,7 @@ internal fun CircularArtistCard(item: CatalogItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            text = catalogSubtitle(item).ifBlank { "Artist" },
+            text = catalogSubtitle(item).ifBlank { "Artista" },
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,

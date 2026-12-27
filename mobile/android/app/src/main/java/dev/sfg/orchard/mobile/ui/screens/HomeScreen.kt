@@ -20,7 +20,14 @@
 package dev.sfg.orchard.mobile.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -31,6 +38,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import dev.sfg.orchard.mobile.ui.scroll.OrchardLazyColumn as LazyColumn
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
@@ -106,10 +120,48 @@ fun HomeScreen(data: HomeData) {
                 GlassHomeHeader(auth = data.auth, onProfile = actions.openProfile)
             }
 
+            // Spotify-style compact recents grid in FENORA glass.
+            val recents = (data.playlists + data.artists).take(8)
+            if (recents.isNotEmpty()) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        recents.chunked(2).forEach { rowItems ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowItems.forEach { item ->
+                                    Surface(
+                                        color = Color.White.copy(alpha = 0.10f),
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { data.open(item) },
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ArtworkTile(item.artworkUrl, item.title, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), 12)
+                                            Text(
+                                                item.title,
+                                                color = CanopyColors.Text,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                }
+            }
+
             if (!offline && spotlight.isNotEmpty()) {
                 item {
                     DiscoverCarousel(
-                        title = "Your daily discover",
+                        title = "Tu descubrimiento diario",
                         entries = spotlight,
                         onPlayAll = { data.play(spotlight.first().item) },
                         onClick = { item ->
@@ -135,10 +187,10 @@ fun HomeScreen(data: HomeData) {
                         if (offline) return@forEach
                         val playlistItems = data.playlists
                         if (playlistItems.isNotEmpty()) {
-                            val openAll = data.seeAll("Your Playlists", playlistItems)
+                            val openAll = data.seeAll("Tus playlists", playlistItems)
                             homeRail(
-                                "Your Playlists", playlistItems, "pl", openAll,
-                                header = { AccountSectionTitle("Your playlists", data.auth, openAll) },
+                                "Tus playlists", playlistItems, "pl", openAll,
+                                header = { AccountSectionTitle("Tus playlists", data.auth, openAll) },
                                 card = collectionCard,
                             )
                         }
@@ -148,8 +200,8 @@ fun HomeScreen(data: HomeData) {
                         val artistItems = data.artists
                         if (artistItems.isNotEmpty()) {
                             homeRail(
-                                "Keep listening", artistItems, "art", data.seeAll("Keep listening", artistItems),
-                                subtitle = "Artists you follow and love", spacing = 16.dp, card = artistCard,
+                                "Sigue escuchando", artistItems, "art", data.seeAll("Sigue escuchando", artistItems),
+                                subtitle = "Artistas que sigues", spacing = 16.dp, card = artistCard,
                             )
                         }
                     }
@@ -159,7 +211,7 @@ fun HomeScreen(data: HomeData) {
                         if (picks.size >= QUICK_PICKS_PER_PAGE) {
                             homeQuickPicks(
                                 picks,
-                                data.seeAll("Quick picks", picks.map { CatalogItem.Song(it) }),
+                                data.seeAll("Selecciones rápidas", picks.map { CatalogItem.Song(it) }),
                                 row = quickPickRow,
                             )
                         }
@@ -178,11 +230,11 @@ fun HomeScreen(data: HomeData) {
                                 }
                             }
                             LoadState.Loading -> {
-                                item { HomeSectionShimmer("Recommendations") }
+                                item { HomeSectionShimmer("Recomendaciones") }
                             }
                             is LoadState.Empty -> {
                                 item {
-                                    MessagePanel("A quiet orchard", state.message, "Refresh", actions.refresh)
+                                    MessagePanel("Todo tranquilo", state.message, "Actualizar", actions.refresh)
                                 }
                             }
                             else -> Unit
@@ -192,8 +244,8 @@ fun HomeScreen(data: HomeData) {
                         if (!offline) return@forEach
                         if (data.offlinePlaylists.isNotEmpty()) {
                             homeRail(
-                                "Downloaded Playlists", data.offlinePlaylists, "off_pl",
-                                data.seeAll("Downloaded Playlists", data.offlinePlaylists), card = collectionCard,
+                                "Playlists descargadas", data.offlinePlaylists, "off_pl",
+                                data.seeAll("Playlists descargadas", data.offlinePlaylists), card = collectionCard,
                             )
                         }
                     }
@@ -201,8 +253,8 @@ fun HomeScreen(data: HomeData) {
                         if (!offline) return@forEach
                         if (data.offlineArtists.isNotEmpty()) {
                             homeRail(
-                                "Downloaded Artists", data.offlineArtists, "off_art",
-                                data.seeAll("Downloaded Artists", data.offlineArtists), spacing = 16.dp, card = artistCard,
+                                "Artistas descargados", data.offlineArtists, "off_art",
+                                data.seeAll("Artistas descargados", data.offlineArtists), spacing = 16.dp, card = artistCard,
                             )
                         }
                     }
@@ -210,8 +262,8 @@ fun HomeScreen(data: HomeData) {
                         if (!offline) return@forEach
                         if (data.offlineAlbums.isNotEmpty()) {
                             homeRail(
-                                "Downloaded Albums", data.offlineAlbums, "off_alb",
-                                data.seeAll("Downloaded Albums", data.offlineAlbums),
+                                "Álbumes descargados", data.offlineAlbums, "off_alb",
+                                data.seeAll("Álbumes descargados", data.offlineAlbums),
                                 card = collectionCard,
                             )
                         }
@@ -220,14 +272,14 @@ fun HomeScreen(data: HomeData) {
                         if (!offline) return@forEach
                         if (downloadedTracks.isNotEmpty()) {
                             homeTrackSection(
-                                "Downloaded Songs", downloadedTracks, "off_trk",
-                                data.seeAll("Downloaded Songs", downloadedTracks.map { CatalogItem.Song(it) }),
+                                "Canciones descargadas", downloadedTracks, "off_trk",
+                                data.seeAll("Canciones descargadas", downloadedTracks.map { CatalogItem.Song(it) }),
                                 row = rankedRow,
                             )
                         } else {
                             item {
                                 MessagePanel(
-                                    title = "No downloaded music",
+                                    title = "Sin música descargada",
                                     message = if (data.loadError != null) {
                                         "Home could not load. Try again, or download tracks to listen without it."
                                     } else {
@@ -248,7 +300,7 @@ fun HomeScreen(data: HomeData) {
                     contentAlignment = Alignment.Center,
                 ) {
                     TextButton(onClick = actions.editLayout) {
-                        Text("Edit home layout", color = CanopyColors.Muted)
+                        Text("Editar inicio", color = CanopyColors.Muted)
                     }
                 }
             }
@@ -277,9 +329,9 @@ private fun StatusBarScrim() {
 
 internal fun catalogItemBadge(item: CatalogItem): String =
     when (item) {
-        is CatalogItem.Song -> "SONG"
-        is CatalogItem.Record -> "ALBUM"
-        is CatalogItem.Performer -> "ARTIST"
+        is CatalogItem.Song -> "CANCIÓN"
+        is CatalogItem.Record -> "ÁLBUM"
+        is CatalogItem.Performer -> "ARTISTA"
         is CatalogItem.Collection -> {
             if (item.playlist.title.contains("mix", ignoreCase = true) ||
                 item.playlist.title.contains("radio", ignoreCase = true)
@@ -289,14 +341,14 @@ internal fun catalogItemBadge(item: CatalogItem): String =
                 "PLAYLIST"
             }
         }
-        is CatalogItem.Category -> "CATEGORY"
+        is CatalogItem.Category -> "CATEGORÍA"
     }
 
 internal fun catalogSubtitle(item: CatalogItem): String =
     when (item) {
         is CatalogItem.Song -> item.track.artist
         is CatalogItem.Record -> item.album.artist
-        is CatalogItem.Performer -> item.artist.subtitle.ifBlank { "Artist" }
+        is CatalogItem.Performer -> item.artist.subtitle.ifBlank { "Artista" }
         is CatalogItem.Collection -> item.playlist.author.ifBlank { "Playlist" }
         is CatalogItem.Category -> ""
     }

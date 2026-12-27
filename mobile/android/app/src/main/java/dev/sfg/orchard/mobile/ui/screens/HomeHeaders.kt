@@ -33,7 +33,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Person
@@ -62,7 +66,6 @@ import dev.sfg.orchard.mobile.auth.AuthState
 import dev.sfg.orchard.mobile.ui.motion.bounceClickable
 import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.components.ArtworkTile
-import dev.sfg.orchard.mobile.ui.components.OrchardMark
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
@@ -76,11 +79,12 @@ internal fun GlassHomeHeader(
     val avatarUrl = (auth as? AuthState.SignedIn)?.avatarUrl.orEmpty()
     val greeting = remember(firstName) { "${greetingFor(java.time.LocalTime.now().hour)}, $firstName" }
 
+    Column {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 16.dp),
+            .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
@@ -91,7 +95,15 @@ internal fun GlassHomeHeader(
                 // The mark twirls in when Home opens. It is a tree; it has earned a little spin.
                 val spin = remember { Animatable(-120f) }
                 LaunchedEffect(Unit) { spin.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 120f)) }
-                OrchardMark(Modifier.size(16.dp).graphicsLayer { rotationZ = spin.value })
+                Text(
+                    text = "S",
+                    style = TextStyle(
+                        brush = Brush.linearGradient(listOf(Color(0xFFFF8A65), Color(0xFFFF2D78), Color(0xFF8B46FF))),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    modifier = Modifier.graphicsLayer { rotationZ = spin.value },
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = greeting,
@@ -103,8 +115,8 @@ internal fun GlassHomeHeader(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Listen now",
-                fontSize = 34.sp,
+                text = "Escuchar ahora",
+                fontSize = 30.sp,
                 lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.02).em,
@@ -113,17 +125,48 @@ internal fun GlassHomeHeader(
                 modifier = Modifier.riseIn(1, distance = 22f),
             )
         }
-        HeaderAction(onClick = onProfile, description = "Profile") {
+        HeaderAction(onClick = onProfile, description = "Perfil") {
             ProfileAvatar(avatarUrl, firstName, Modifier.size(36.dp))
+        }
+    }
+    SoniqraHomeChips()
+    }
+}
+
+/** Spotify-style filter chips in FENORA glass. */
+@Composable
+internal fun SoniqraHomeChips() {
+    var selected by remember { androidx.compose.runtime.mutableStateOf("Todo") }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf("Todo", "Música", "Podcasts", "DJ IA").forEach { label ->
+            val active = selected == label
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (active) LocalAccent.current else Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, if (active) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                    .clickable { selected = label }
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    label,
+                    color = if (active) Color.Black else CanopyColors.Text,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+            }
         }
     }
 }
 
 internal fun greetingFor(hour: Int): String =
     when (hour) {
-        in 5..11 -> "Good morning"
-        in 12..17 -> "Good afternoon"
-        else -> "Good evening"
+        in 5..11 -> "Buenos días"
+        in 12..17 -> "Buenas tardes"
+        else -> "Buenas noches"
     }
 
 /** 48dp touch target around a smaller glyph. */
@@ -162,7 +205,7 @@ internal fun ProfileAvatar(url: String, name: String, modifier: Modifier = Modif
 
 private fun firstNameOf(auth: AuthState): String =
     (auth as? AuthState.SignedIn)?.displayName?.trim()?.split(" ")?.firstOrNull()?.ifBlank { null }
-        ?: "Listener"
+        ?: "Guille"
 
 /** Rail header led by the account avatar, e.g. "Your playlists / Khyren Joseph". */
 @Composable
@@ -172,7 +215,7 @@ internal fun AccountSectionTitle(
     onClick: () -> Unit,
 ) {
     val name = remember(auth) {
-        (auth as? AuthState.SignedIn)?.displayName?.trim()?.ifBlank { null } ?: "Your library"
+        (auth as? AuthState.SignedIn)?.displayName?.trim()?.ifBlank { null } ?: "Tu biblioteca"
     }
     val avatarUrl = (auth as? AuthState.SignedIn)?.avatarUrl.orEmpty()
     HomeSectionTitle(

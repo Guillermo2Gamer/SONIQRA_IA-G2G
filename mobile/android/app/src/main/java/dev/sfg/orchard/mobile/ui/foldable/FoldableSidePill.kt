@@ -51,9 +51,9 @@ import dev.sfg.orchard.mobile.ui.navigation.Routes
 
 private data class PillItem(val route: String, val label: String, val icon: ImageVector)
 
-private val homeItem = PillItem(Routes.HOME, "Home", Icons.Rounded.Home)
-private val libraryItem = PillItem(Routes.LIBRARY, "Library", Icons.Rounded.LibraryMusic)
-private val settingsItem = PillItem(Routes.SETTINGS, "Settings", Icons.Rounded.Person)
+private val homeItem = PillItem(Routes.HOME, "Inicio", Icons.Rounded.Home)
+private val libraryItem = PillItem(Routes.LIBRARY, "Biblioteca", Icons.Rounded.LibraryMusic)
+private val settingsItem = PillItem(Routes.SETTINGS, "Ajustes", Icons.Rounded.Person)
 
 /** Icon-only vertical glass pill at the end edge for tablets and unfolded foldables. */
 @Composable
@@ -76,7 +76,7 @@ fun FoldableSidePill(
         items.forEach { item ->
             PillButton(item.icon, item.label, item == selected) { onSelect(item.route) }
         }
-        PillButton(Icons.Rounded.Search, "Search", false, onSearch)
+        PillButton(Icons.Rounded.Search, "Buscar", false, onSearch)
     }
 }
 

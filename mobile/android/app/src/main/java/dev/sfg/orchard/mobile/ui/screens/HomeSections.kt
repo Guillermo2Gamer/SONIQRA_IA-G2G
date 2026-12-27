@@ -116,7 +116,7 @@ internal fun LazyListScope.homeQuickPicks(
 ) {
     item(key = "head:quick_picks") {
         Box(Modifier.riseIn(distance = 16f)) {
-            HomeSectionHeader(title = "Quick picks", subtitle = "Start a mix from a song", onSeeAll = onSeeAll)
+            HomeSectionHeader(title = "Selecciones rápidas", subtitle = "Empieza una mezcla desde una canción", onSeeAll = onSeeAll)
         }
     }
     item(key = "pager:quick_picks") {
