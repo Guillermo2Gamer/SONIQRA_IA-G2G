@@ -114,7 +114,7 @@ fun PlayerBottomDestinations(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.List,
-                    contentDescription = if (queueActive) "Hide queue" else "Queue",
+                    contentDescription = if (queueActive) "Hide queue" else "Cola",
                     tint = if (queueActive) Color.White else Color.White.copy(alpha = 0.75f),
                     modifier = Modifier.size(24.dp),
                 )

@@ -84,7 +84,7 @@ internal fun LibraryHeader(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                "Library",
+                "Biblioteca",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.riseIn(distance = 18f),
@@ -94,12 +94,12 @@ internal fun LibraryHeader(
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showSearch) HeaderButton(
                 icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                label = if (searchOpen) "Close search" else "Search library",
+                label = if (searchOpen) "Close search" else "Buscar library",
                 filled = false,
                 onClick = onToggleSearch,
             )
             if (onCreate != null) {
-                HeaderButton(Icons.Rounded.Add, "Create", filled = true, busy = busy, onClick = onCreate)
+                HeaderButton(Icons.Rounded.Add, "Crear", filled = true, busy = busy, onClick = onCreate)
             }
         }
     }

@@ -267,7 +267,7 @@ fun TrackRow(
                         )
                         2 -> Icon(
                             Icons.Rounded.DownloadDone,
-                            contentDescription = "Downloaded offline",
+                            contentDescription = "Descargadas offline",
                             tint = LocalAccent.current.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
                         )

@@ -169,7 +169,7 @@ fun ArtistSectionBottomSheet(
                         ) {
                             Icon(
                                 if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = "Search in section",
+                                contentDescription = "Buscar in section",
                                 tint = CanopyColors.Muted,
                                 modifier = Modifier.size(20.dp),
                             )

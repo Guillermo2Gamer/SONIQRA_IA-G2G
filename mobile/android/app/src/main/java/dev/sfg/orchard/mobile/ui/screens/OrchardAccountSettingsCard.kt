@@ -55,7 +55,7 @@ fun OrchardAccountSettingsCard() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text(
             if (state.signedIn) state.name.ifBlank { state.email } else
-                "Sign in with Google to use your Orchard account on this device.",
+                "Iniciar sesión with Google to use your SONIQRA IA account on this device.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -72,15 +72,15 @@ fun OrchardAccountSettingsCard() {
             state.signingIn -> {
                 Text("Finish signing in in your browser.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(10.dp))
-                SettingsPill("Cancel", onClick = account::cancelSignIn, modifier = Modifier.fillMaxWidth())
+                SettingsPill("Cancelar", onClick = account::cancelSignIn, modifier = Modifier.fillMaxWidth())
             }
             state.signedIn -> {
-                SettingsPill("Sign out", onClick = account::signOut,
+                SettingsPill("Cerrar sesión", onClick = account::signOut,
                     modifier = Modifier.fillMaxWidth(), destructive = true)
                 Spacer(Modifier.height(20.dp))
                 GithubLinkRow()
                 Spacer(Modifier.height(20.dp))
-                Text("Devices", style = MaterialTheme.typography.titleMedium)
+                Text("Dispositivos", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 if (state.loadingDevices && state.devices.isEmpty()) {
                     Text("Loading devices…", style = MaterialTheme.typography.bodySmall)
@@ -101,7 +101,7 @@ fun OrchardAccountSettingsCard() {
                     }
                 }
             }
-            else -> SettingsPill("Sign in with Google", onClick = account::signIn,
+            else -> SettingsPill("Iniciar sesión with Google", onClick = account::signIn,
                 modifier = Modifier.fillMaxWidth())
         }
     }
@@ -120,7 +120,7 @@ private fun GithubLinkRow() {
         when {
             github != null -> "@${github.login} · Used for bug reports"
             state.linking -> "Finish linking in your browser."
-            else -> "Link GitHub to send bug reports from Orchard."
+            else -> "Link GitHub to send bug reports from SONIQRA IA."
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -128,7 +128,7 @@ private fun GithubLinkRow() {
     Spacer(Modifier.height(10.dp))
     when {
         github != null -> SettingsPill("Unlink GitHub", onClick = support::unlinkGithub, modifier = Modifier.fillMaxWidth())
-        state.linking -> SettingsPill("Cancel", onClick = support::cancelGithubLink, modifier = Modifier.fillMaxWidth())
+        state.linking -> SettingsPill("Cancelar", onClick = support::cancelGithubLink, modifier = Modifier.fillMaxWidth())
         else -> SettingsPill("Link GitHub", onClick = support::linkGithub, modifier = Modifier.fillMaxWidth())
     }
 }

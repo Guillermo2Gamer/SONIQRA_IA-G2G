@@ -302,7 +302,7 @@ fun HeroChip(
     }
 }
 
-/** "About" block whose body expands in place past [collapsedLines]. */
+/** "Acerca de" block whose body expands in place past [collapsedLines]. */
 @Composable
 fun HeroAbout(
     title: String,

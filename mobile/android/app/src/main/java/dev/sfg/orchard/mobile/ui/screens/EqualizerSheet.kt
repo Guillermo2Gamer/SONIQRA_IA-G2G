@@ -34,7 +34,7 @@ internal fun EqualizerRow(settings: OrchardSettings, onSettings: (OrchardSetting
         title = "Audio Equalizer",
         enabled = !maxActive,
         subtitle = if (maxActive) {
-            "Unavailable while audio quality is Max"
+            "Unavailable while audio quality is Máxima"
         } else if (settings.equalizerConfig.enabled) {
             "Enabled (${EQ_PRESETS.find { it.id == settings.equalizerConfig.presetId }?.label ?: "Custom"})"
         } else {

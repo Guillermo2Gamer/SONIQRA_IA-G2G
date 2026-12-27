@@ -61,9 +61,9 @@ fun HomeBackdrop(
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.10f),
-                        0.45f to Color.Black.copy(alpha = 0.32f),
-                        1f to Color.Black.copy(alpha = 0.60f),
+                        0f to Color.Black.copy(alpha = 0.58f),
+                        0.45f to Color.Black.copy(alpha = 0.74f),
+                        1f to Color.Black.copy(alpha = 0.88f),
                     )
                 )
             )

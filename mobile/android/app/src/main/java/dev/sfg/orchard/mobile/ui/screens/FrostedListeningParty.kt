@@ -290,7 +290,7 @@ private fun FrostedActiveParty(party: PartyState, onLeave: () -> Unit) {
                     // Copy Code Button
                     Surface(
                         onClick = {
-                            copyToClipboard(context, party.code, label = "Orchard Room Code")
+                            copyToClipboard(context, party.code, label = "SONIQRA IA Room Code")
                             Toast.makeText(
                                     context,
                                     "Room code copied to clipboard",
@@ -339,7 +339,7 @@ private fun FrostedActiveParty(party: PartyState, onLeave: () -> Unit) {
                                     type = "text/plain"
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "Join my Orchard listening party! Room code: ${party.code}\n$shareUrl",
+                                        "Join my SONIQRA IA listening party! Room code: ${party.code}\n$shareUrl",
                                     )
                                 }
                             context.startActivity(

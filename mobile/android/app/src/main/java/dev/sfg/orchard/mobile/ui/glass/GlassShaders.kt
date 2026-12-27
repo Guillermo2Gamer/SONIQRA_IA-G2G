@@ -157,12 +157,12 @@ half4 main(float2 coord) {
     // Crisp 1.0px inner perimeter hairline (strictly inside shape: d in [-1.2, 0.0])
     float innerHairline = smoothstep(-1.2, -0.1, d) * mask;
     float topGlint = clamp(1.0 - uv.y * 1.9, 0.0, 1.0) * (0.58 + 0.42 * clamp(1.0 - uv.x * 1.3, 0.0, 1.0));
-    float rimHighlight = innerHairline * (0.22 + 0.65 * topGlint);
+    float rimAltalight = innerHairline * (0.22 + 0.65 * topGlint);
 
     // Soft subsurface perimeter light scattering (0 to 5px inside edge)
     float innerScatter = smoothstep(-8.0, 0.0, d) * (ambientTop * 0.10 + ambientLeft * 0.05);
 
-    float totalEdge = rimHighlight + innerScatter;
+    float totalEdge = rimAltalight + innerScatter;
     body = body + totalEdge;
     alpha = min(alpha + totalEdge * 0.48, 1.0);
 

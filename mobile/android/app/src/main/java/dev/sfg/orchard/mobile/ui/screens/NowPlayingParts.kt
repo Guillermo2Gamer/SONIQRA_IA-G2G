@@ -187,7 +187,7 @@ internal fun SleepTimerDialog(
         },
         confirmButton = {
             if (remainingSeconds > 0 || endOfTrack) {
-                TextButton(onClick = { onCancel(); onDismiss() }) { Text("Cancel timer") }
+                TextButton(onClick = { onCancel(); onDismiss() }) { Text("Cancelar timer") }
             } else {
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
@@ -356,6 +356,6 @@ internal fun NothingPlaying(onBack: () -> Unit) {
         IconButton(onClick = onBack) {
             Icon(Icons.Rounded.ExpandMore, "Close player", tint = Color.White)
         }
-        MessagePanel("Nothing playing", "Choose a song from Home, Search, or Library.")
+        MessagePanel("Nothing playing", "Choose a song from Inicio, Buscar, or Biblioteca.")
     }
 }

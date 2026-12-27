@@ -63,10 +63,10 @@ import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 /** Result groups the filter chips switch between. */
 internal enum class SearchScope(val label: String) {
     All("All"),
-    Songs("Songs"),
+    Songs("Canciones"),
     Videos("Videos"),
-    Albums("Albums"),
-    Artists("Artists"),
+    Albums("Álbumes"),
+    Artists("Artistas"),
     Playlists("Playlists"),
 }
 

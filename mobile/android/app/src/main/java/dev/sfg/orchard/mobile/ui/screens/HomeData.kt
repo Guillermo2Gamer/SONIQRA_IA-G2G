@@ -219,7 +219,7 @@ internal fun HomeSectionSheet(data: HomeData) {
 
 /** Title and detail line of the banner over Home's downloads-only fallback. */
 internal fun offlineBannerText(downloadedCount: Int, loadError: String?): Pair<String, String> {
-    if (loadError != null) return "Home couldn't load" to loadError.ifBlank { "Something went wrong. Pull down to try again." }
+    if (loadError != null) return "Inicio couldn't load" to loadError.ifBlank { "Something went wrong. Pull down to try again." }
     val detail = if (downloadedCount > 0) "Showing downloaded music ($downloadedCount ${if (downloadedCount == 1) "song" else "songs"})"
     else "No internet connection detected"
     return "Offline Mode" to detail

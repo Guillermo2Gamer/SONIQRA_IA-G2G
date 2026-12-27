@@ -122,12 +122,12 @@ internal fun UpdateAvailableDialog(state: UpdateState.Available, onInstall: (Mob
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                "Orchard update",
+                                "SONIQRA IA update",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = CanopyColors.Text,
                             )
                             Text(
-                                if (metadata.publishedAt.isNotBlank()) "Published ${metadata.publishedAt}" else "Update available",
+                                if (metadata.publishedAt.isNotBlank()) "Published ${metadata.publishedAt}" else "Actualización disponible",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CanopyColors.Muted,
                             )
@@ -236,7 +236,7 @@ internal fun UpdateAvailableDialog(state: UpdateState.Available, onInstall: (Mob
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Release notes",
+                        "Novedades",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,

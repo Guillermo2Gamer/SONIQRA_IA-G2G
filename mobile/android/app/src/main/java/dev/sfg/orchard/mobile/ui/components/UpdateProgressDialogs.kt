@@ -113,7 +113,7 @@ internal fun UpdateDownloadingDialog(state: UpdateState.Downloading, onDismiss: 
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    "Downloading update",
+                    "Descargando update",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Text,
                 )
@@ -121,7 +121,7 @@ internal fun UpdateDownloadingDialog(state: UpdateState.Downloading, onDismiss: 
                 Spacer(Modifier.height(4.dp))
 
                 Text(
-                    "Orchard ${state.version}",
+                    "SONIQRA IA ${state.version}",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = LocalAccent.current,
                 )
@@ -216,7 +216,7 @@ internal fun UpdateFailedDialog(state: UpdateState.Failed, onDismiss: () -> Unit
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        "${state.reason} Orchard ${state.version} was not installed.",
+                        "${state.reason} SONIQRA IA ${state.version} was not installed.",
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = CanopyColors.MutedStrong,
                         modifier = Modifier.padding(14.dp),
@@ -290,7 +290,7 @@ internal fun UpdateReadyDialog(state: UpdateState.ReadyToInstall, onDismiss: () 
                 Spacer(Modifier.height(6.dp))
 
                 Text(
-                    "Orchard ${state.version} has finished downloading and can be installed now.",
+                    "SONIQRA IA ${state.version} has finished downloading and can be installed now.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = CanopyColors.Muted,
                     modifier = Modifier.fillMaxWidth(),

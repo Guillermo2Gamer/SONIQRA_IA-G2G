@@ -112,7 +112,7 @@ internal fun PlayerModesTray(
             if (onAutoplayEnabled != null) {
                 ModeTile(
                     icon = Icons.Rounded.AllInclusive,
-                    label = "Autoplay",
+                    label = "Reproducción automática",
                     active = autoplayEnabled,
                     enabled = true,
                     onClick = { onAutoplayEnabled(!autoplayEnabled) },

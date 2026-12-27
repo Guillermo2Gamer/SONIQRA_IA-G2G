@@ -160,7 +160,7 @@ fun NativeLoginScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(if (switchingAccount) "Choose a YouTube account" else "Sign in to YouTube Music") },
+            title = { Text(if (switchingAccount) "Choose a YouTube account" else "Iniciar sesión to YouTube Music") },
             navigationIcon = {
                 IconButton(onClick = ::close) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")

@@ -172,7 +172,7 @@ internal fun ClearCacheRow(
 
     SettingsRow(
         title = "Clear cache",
-        subtitle = "Downloaded songs and your library stay intact ($formattedSize in cache)",
+        subtitle = "Descargadas songs and your library stay intact ($formattedSize in cache)",
         icon = Icons.Rounded.Delete,
         titleColor = CanopyColors.Danger,
         iconTint = CanopyColors.Danger,
@@ -206,7 +206,7 @@ internal fun ClearCacheRow(
                         color = CanopyColors.Text,
                     )
                     Text(
-                        "Downloaded songs and your library will remain intact. Offline motion covers will be removed.",
+                        "Descargadas songs and your library will remain intact. Offline motion covers will be removed.",
                         style = MaterialTheme.typography.bodySmall,
                         color = CanopyColors.Muted,
                     )
@@ -228,7 +228,7 @@ internal fun ClearCacheRow(
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmDialog = false }) {
-                    Text("Cancel", color = CanopyColors.Muted)
+                    Text("Cancelar", color = CanopyColors.Muted)
                 }
             },
             containerColor = CanopyColors.Surface,

@@ -66,7 +66,7 @@ internal fun VideoQualityButton(state: MusicVideoState, onSelect: (Int) -> Unit,
         ) {
             Icon(Icons.Rounded.Tune, null, tint = Color.White, modifier = Modifier.padding(end = 6.dp).size(14.dp))
             Text(
-                if (state.height > 0) heightLabel(state.height) else "Quality",
+                if (state.height > 0) heightLabel(state.height) else "Calidad",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,

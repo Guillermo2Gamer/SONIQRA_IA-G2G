@@ -258,7 +258,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
                                 .glassPane(CircleShape, GlassTone.CONTROL)
                                 .border(1.dp, CanopyColors.Rule, CircleShape),
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = CanopyColors.Text)
+                        Text("Cancelar", fontWeight = FontWeight.SemiBold, color = CanopyColors.Text)
                     }
 
                     Button(
@@ -286,7 +286,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
 // Frosted UI Components
 // ──────────────────────────────────────────────────────────────────────────────
 
-internal fun copyToClipboard(context: Context, text: String, label: String = "Orchard") {
+internal fun copyToClipboard(context: Context, text: String, label: String = "SONIQRA IA") {
     val clipboard =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))

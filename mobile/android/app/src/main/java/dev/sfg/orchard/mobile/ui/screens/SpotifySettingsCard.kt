@@ -71,11 +71,11 @@ fun SpotifySettingsCard(
             )
             Spacer(Modifier.height(8.dp))
             if (isConnected) {
-                IntegrationAction("Sign out of Spotify", destructive = true) {
+                IntegrationAction("Cerrar sesión of Spotify", destructive = true) {
                     onSettings(settings.copy(spotifySpdc = ""))
                 }
             } else {
-                IntegrationAction("Sign in to Spotify", onClick = onConnectSpotify)
+                IntegrationAction("Iniciar sesión to Spotify", onClick = onConnectSpotify)
                 IntegrationAction("Use a session cookie") { showSpdcDialog = true }
             }
         }
@@ -114,7 +114,7 @@ fun SpotifySettingsCard(
             },
             dismissButton = {
                 TextButton(onClick = { showSpdcDialog = false }) {
-                    Text("Cancel", color = CanopyColors.Muted)
+                    Text("Cancelar", color = CanopyColors.Muted)
                 }
             },
             containerColor = CanopyColors.Surface,

@@ -78,7 +78,7 @@ internal fun LazyListScope.foldableRail(
     sectionKey: String? = null,
 ) {
     // Playlists get a wider card than albums and artists.
-    val cardWidth = if (items.firstOrNull() is CatalogItem.Collection) 178.dp else 158.dp
+    val cardWidth = if (items.firstOrNull() is CatalogItem.Collection) 96.dp else 88.dp
     item(key = sectionKey?.let { "fold_head_$it" }) {
         Box(Modifier.riseIn(distance = 16f)) { FoldableSectionHeader(title = title, onSeeAll = onSeeAll) }
     }

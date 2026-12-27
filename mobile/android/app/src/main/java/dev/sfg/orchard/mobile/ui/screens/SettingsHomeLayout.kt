@@ -57,7 +57,7 @@ fun SettingsHomeLayout(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Home Screen Layout") },
+                title = { Text("Inicio Screen Layout") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -103,7 +103,7 @@ fun SettingsHomeLayout(
             ) {
                 item {
                     Text(
-                        "Reorder and toggle sections for the Home screen.",
+                        "Reorder and toggle sections for the Inicio screen.",
                         color = CanopyColors.Muted,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -189,11 +189,11 @@ private fun SectionItemRow(
 
 private fun BuiltInHomeSection.title(auth: AuthState): String = when (this) {
         BuiltInHomeSection.YOUR_PLAYLISTS -> "Your Playlists"
-        BuiltInHomeSection.SUBSCRIBED_ARTISTS -> "Subscribed Artists"
+        BuiltInHomeSection.SUBSCRIBED_ARTISTS -> "Subscribed Artistas"
         BuiltInHomeSection.TOP_SONGS -> "Quick picks"
         BuiltInHomeSection.RECOMMENDATIONS -> "Recommendations"
-        BuiltInHomeSection.DOWNLOADED_PLAYLISTS -> "Downloaded Playlists"
-        BuiltInHomeSection.DOWNLOADED_ARTISTS -> "Downloaded Artists"
-        BuiltInHomeSection.DOWNLOADED_ALBUMS -> "Downloaded Albums"
-        BuiltInHomeSection.DOWNLOADED_SONGS -> "Downloaded Songs"
+        BuiltInHomeSection.DOWNLOADED_PLAYLISTS -> "Descargadas Playlists"
+        BuiltInHomeSection.DOWNLOADED_ARTISTS -> "Descargadas Artistas"
+        BuiltInHomeSection.DOWNLOADED_ALBUMS -> "Descargadas Álbumes"
+        BuiltInHomeSection.DOWNLOADED_SONGS -> "Descargadas Canciones"
     }

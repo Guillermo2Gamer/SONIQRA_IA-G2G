@@ -140,10 +140,10 @@ fun SettingsScreen(
     val summaries = SettingsSummaries(
         connectedCount = statuses.values.count { it.connected },
         storage = "${CacheManager.formatStorageSize(cacheSizeBytes)} cached",
-        about = "Orchard ${BuildConfig.VERSION_NAME} · " + when {
-            availableUpdate != null -> "Update available"
-            !BuildConfig.UPDATER_ENABLED -> "Updates disabled"
-            else -> "Up to date"
+        about = "SONIQRA IA ${BuildConfig.VERSION_NAME} · " + when {
+            availableUpdate != null -> "Actualización disponible"
+            !BuildConfig.UPDATER_ENABLED -> "Actualizaciones desactivadas"
+            else -> "Al día"
         },
     )
 
@@ -160,7 +160,7 @@ fun SettingsScreen(
             AnimatedContent(
                 targetState = page to connection,
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
-                label = "SettingsPage",
+                label = "AjustesPage",
                 modifier = Modifier.weight(1f),
             ) { (current, detail) ->
                 Column(

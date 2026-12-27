@@ -64,10 +64,10 @@ import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
-internal val HomeCardWidth = 88.dp
+internal val HomeCardWidth = 76.dp
 
 /**
- * Vertical rounded card for "Recently played" section.
+ * Vertical rounded card for "Recientesly played" section.
  */
 @Composable
 internal fun GlassRecentlyPlayedCard(
@@ -113,7 +113,7 @@ internal fun GlassRecentlyPlayedCard(
 }
 
 /**
- * Circular artist avatar card matching ArchiveTune "Keep listening" section.
+ * Circular artist avatar card matching ArchiveTune "Sigue escuchando" section.
  */
 @Composable
 internal fun CircularArtistCard(item: CatalogItem, onClick: () -> Unit) {

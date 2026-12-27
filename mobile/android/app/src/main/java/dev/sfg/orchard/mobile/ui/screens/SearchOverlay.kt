@@ -196,7 +196,7 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
             Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                 val textStyle = MaterialTheme.typography.bodyLarge.copy(color = BoxText, fontSize = 16.sp)
                 if (query.isEmpty()) {
-                    Text(if (youtubeCatalog) "Songs, artists, albums" else "Search Apple Music", style = textStyle, color = BoxPlaceholder, maxLines = 1)
+                    Text(if (youtubeCatalog) "Canciones, artists, albums" else "Buscar Apple Music", style = textStyle, color = BoxPlaceholder, maxLines = 1)
                 }
                 BasicTextField(
                     value = query,
@@ -228,7 +228,7 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
             Modifier.height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = actions.onClose).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = BoxText)
+            Text("Cancelar", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = BoxText)
         }
     }
 }
@@ -257,7 +257,7 @@ private fun SearchPanel(
                     PanelMessage(Icons.Rounded.SearchOff, state.message, "Check the spelling, or try an artist or album name.")
                 }
                 is LoadState.Error -> {
-                    item { PanelMessage(Icons.Rounded.CloudOff, "Search is unavailable", state.message) }
+                    item { PanelMessage(Icons.Rounded.CloudOff, "Buscar is unavailable", state.message) }
                     item {
                         Text(
                             "Try again",
@@ -278,7 +278,7 @@ private fun LazyListScope.idle(history: List<String>, actions: SearchActions, yo
         item { BrowseTiles(actions.onOpenDetail) }
     }
     if (history.isEmpty()) return
-    item { SectionHeading("Recent searches", "Clear", actions.onClearHistory) }
+    item { SectionHeading("Recientes searches", "Clear", actions.onClearHistory) }
     items(history.size, key = { history[it] }) { index ->
         val value = history[index]
         HistoryRow(
@@ -311,7 +311,7 @@ private fun LazyListScope.results(
     }
     val songs = results.tracks.filterNot { top is CatalogItem.Song && it.id == top.track.id }
     if ((all || scope == SearchScope.Songs) && songs.isNotEmpty()) {
-        item { SectionHeading("Songs", "See all".takeIf { all && songs.size > SongsOnAll }) { onScope(SearchScope.Songs) } }
+        item { SectionHeading("Canciones", "See all".takeIf { all && songs.size > SongsOnAll }) { onScope(SearchScope.Songs) } }
         itemsIndexed(if (all) songs.take(SongsOnAll) else songs, key = { index, it -> "track:${it.id}_$index" }) { _, track ->
             TrackRow(
                 track = track,
@@ -331,8 +331,8 @@ private fun LazyListScope.results(
         }
     }
     videoResults(results.videos, scope, onScope, OthersOnAll, actions.onPlayVideo)
-    shelf("Albums", SearchScope.Albums, scope, onScope, results.albums.map { CatalogItem.Record(it) }, { it.album.artist }, false, actions)
-    shelf("Artists", SearchScope.Artists, scope, onScope, results.artists.map { CatalogItem.Performer(it) }, { it.artist.subtitle }, true, actions)
+    shelf("Álbumes", SearchScope.Albums, scope, onScope, results.albums.map { CatalogItem.Record(it) }, { it.album.artist }, false, actions)
+    shelf("Artistas", SearchScope.Artists, scope, onScope, results.artists.map { CatalogItem.Performer(it) }, { it.artist.subtitle }, true, actions)
     shelf("Playlists", SearchScope.Playlists, scope, onScope, results.playlists.map { CatalogItem.Collection(it) }, { it.playlist.author }, false, actions)
 }
 

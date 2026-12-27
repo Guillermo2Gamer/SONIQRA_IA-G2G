@@ -91,7 +91,7 @@ internal fun LyricTranslationSection(
         SettingsRow(
             title = "Translate lyrics to",
             subtitle = if (provider == LyricTranslationProvider.LOCAL)
-                "Local models translate to English on this phone. Choose an API or Orchard Account for other target languages."
+                "Local models translate to English on this phone. Choose an API or Cuenta SONIQRA IA for other target languages."
             else if (provider == LyricTranslationProvider.ORCHARD)
                 "Gemma 4. ${quota?.description() ?: "Translation allowance unavailable."} Resets at 00:00 UTC. Cached songs are free."
             else "Sends lyric lines to ${provider.label}; your provider may charge for requests.",
@@ -197,15 +197,15 @@ internal fun LyricTranslationSection(
                         RowTitle("Translation quality")
                         RowSubtitle(
                             when (settings.lyricTranslationQuality) {
-                                LyricTranslationQuality.STANDARD -> "About 20 MB per language and quickest"
-                                LyricTranslationQuality.HIGH -> "About 80 MB per language, reads more naturally"
+                                LyricTranslationQuality.STANDARD -> "Acerca de 20 MB per language and quickest"
+                                LyricTranslationQuality.HIGH -> "Acerca de 80 MB per language, reads more naturally"
                             },
                         )
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 SettingsSegmented(
-                    options = listOf(LyricTranslationQuality.STANDARD to "Standard", LyricTranslationQuality.HIGH to "High"),
+                    options = listOf(LyricTranslationQuality.STANDARD to "Standard", LyricTranslationQuality.HIGH to "Alta"),
                     selected = settings.lyricTranslationQuality,
                     onSelect = { onSettings(settings.copy(lyricTranslationQuality = it)) },
                 )
@@ -213,7 +213,7 @@ internal fun LyricTranslationSection(
             installed.forEach { pack ->
                 PanelDivider()
                 SettingsRow(
-                    title = pack.name + if (pack.quality == "high") " (High)" else "",
+                    title = pack.name + if (pack.quality == "high") " (Alta)" else "",
                     subtitle = "%.0f MB · %s".format(pack.bytes / 1e6, pack.credit),
                 ) {
                     SettingsPill(label = "Remove", destructive = true, onClick = { translator.remove(pack) })

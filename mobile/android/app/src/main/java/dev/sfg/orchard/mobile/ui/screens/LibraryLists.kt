@@ -65,7 +65,7 @@ internal data class ShelfEmpty(
 
 internal fun LazyListScope.emptyShelf(key: String, empty: ShelfEmpty) {
     item(key = "$key:empty") {
-        LibraryEmpty(empty.icon, empty.title, empty.message, empty.onBrowse?.let { "Browse new releases" }, empty.onBrowse ?: {})
+        LibraryEmpty(empty.icon, empty.title, empty.message, empty.onBrowse?.let { "Ver novedades" }, empty.onBrowse ?: {})
     }
 }
 
@@ -183,13 +183,13 @@ internal fun LazyListScope.downloadsList(
     if (active.isEmpty() && completed.isEmpty() && failed.isEmpty()) {
         emptyShelf(
             "downloads",
-            ShelfEmpty(Icons.Rounded.Download, "No downloaded tracks", "Tap the download icon on any track, album, or playlist to listen offline."),
+            ShelfEmpty(Icons.Rounded.Download, "Sin canciones descargadas", "Toca descargar en una canción, álbum o playlist para escuchar sin conexión."),
         )
         return
     }
 
     if (active.isNotEmpty()) {
-        item(key = "downloads:active") { LibraryLabel("Downloading (${active.size})") }
+        item(key = "downloads:active") { LibraryLabel("Descargando (${active.size})") }
         items(active, key = { "active_${it.track.id}" }) { item ->
             DownloadingRow(item = item, onCancel = { onRemoveDownload(item.track.id) }, modifier = Modifier.animateItem())
         }
@@ -197,7 +197,7 @@ internal fun LazyListScope.downloadsList(
 
     if (completed.isNotEmpty()) {
         item(key = "downloads:completed") {
-            LibraryLabel("Downloaded (${completed.size}) · ${formatStorageSize(totalBytesUsed)} used")
+            LibraryLabel("Descargadas (${completed.size}) · ${formatStorageSize(totalBytesUsed)} usado")
         }
         items(completed, key = { "completed_${it.track.id}" }) { item ->
             DownloadedTrackRow(
@@ -210,7 +210,7 @@ internal fun LazyListScope.downloadsList(
     }
 
     if (failed.isNotEmpty()) {
-        item(key = "downloads:failed") { LibraryLabel("Failed (${failed.size})", MaterialTheme.colorScheme.error) }
+        item(key = "downloads:failed") { LibraryLabel("Fallaron (${failed.size})", MaterialTheme.colorScheme.error) }
         items(failed, key = { "failed_${it.track.id}" }) { item ->
             DownloadingRow(item = item, onCancel = { onRemoveDownload(item.track.id) }, modifier = Modifier.animateItem())
         }
@@ -220,10 +220,10 @@ internal fun LazyListScope.downloadsList(
 internal val LibraryFilter.label: String
     get() = when (this) {
         LibraryFilter.PLAYLISTS -> "Playlists"
-        LibraryFilter.ARTISTS -> "Artists"
-        LibraryFilter.ALBUMS -> "Albums"
-        LibraryFilter.SONGS -> "Songs"
-        LibraryFilter.RECENT -> "Recent"
-        LibraryFilter.DOWNLOADS -> "Downloads"
+        LibraryFilter.ARTISTS -> "Artistas"
+        LibraryFilter.ALBUMS -> "Álbumes"
+        LibraryFilter.SONGS -> "Canciones"
+        LibraryFilter.RECENT -> "Recientes"
+        LibraryFilter.DOWNLOADS -> "Descargas"
         LibraryFilter.LOCAL -> "Local"
     }

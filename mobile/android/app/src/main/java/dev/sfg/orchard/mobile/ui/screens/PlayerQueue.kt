@@ -180,7 +180,7 @@ fun PlayerQueuePanel(
             )
         }
         if (playback.upcoming.isEmpty()) {
-            item { QueueNotice("End of the queue", "Add more music from Search or Library.") }
+            item { QueueNotice("End of the queue", "Add more music from Buscar or Biblioteca.") }
         }
         itemsIndexed(playback.upcoming, key = { index, track -> "upcoming:$index:${track.id}" }) { offset, track ->
             val index = playback.currentIndex + 1 + offset
@@ -260,7 +260,7 @@ fun QueueTopControls(
             if (onAutoplayEnabled != null) {
                 QueueModeTile(
                     icon = Icons.Rounded.AllInclusive,
-                    title = "Autoplay",
+                    title = "Reproducción automática",
                     status = when {
                         !autoplayEnabled -> "Off"
                         autoplayLoading -> "Finding songs…"

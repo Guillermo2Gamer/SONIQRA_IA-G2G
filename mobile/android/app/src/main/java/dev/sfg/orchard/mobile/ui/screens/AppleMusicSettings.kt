@@ -65,8 +65,8 @@ internal fun AppleMusicSettingsCard(onConnect: () -> Unit) {
             Text("Apple Music", style = MaterialTheme.typography.titleMedium, color = SettingsStyle.Title)
         }
         Text(
-            if (state.connected) "Your Apple Music account is connected to Orchard."
-            else "Sign in to connect Orchard to your Apple Music account. An Apple Music subscription is required.",
+            if (state.connected) "Your Apple Music account is connected to SONIQRA IA."
+            else "Iniciar sesión to connect SONIQRA IA to your Apple Music account. An Apple Music subscription is required.",
             style = MaterialTheme.typography.bodyMedium, color = SettingsStyle.Description,
         )
         if (state.error.isNotBlank()) {
@@ -76,10 +76,10 @@ internal fun AppleMusicSettingsCard(onConnect: () -> Unit) {
             state.connected -> IntegrationAction("Disconnect", destructive = true, onClick = auth::disconnect)
             // The worker only issues developer tokens to Orchard sessions.
             !accountState.signedIn -> Text(
-                "Sign in to your Orchard account first, under Orchard Account in Connections.",
+                "Iniciar sesión to your SONIQRA IA account first, under Cuenta SONIQRA IA in Conexiones.",
                 style = MaterialTheme.typography.bodySmall, color = SettingsStyle.Description,
             )
-            else -> IntegrationAction("Sign in to Apple Music", onClick = onConnect)
+            else -> IntegrationAction("Iniciar sesión to Apple Music", onClick = onConnect)
         }
     }
 }

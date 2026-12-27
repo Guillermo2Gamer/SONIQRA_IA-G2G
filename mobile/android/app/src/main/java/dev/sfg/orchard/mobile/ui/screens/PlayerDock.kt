@@ -152,7 +152,7 @@ private fun DockTabs(
     onQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val position by animateFloatAsState(selected.toFloat(), tween(250), label = "DockHighlight")
+    val position by animateFloatAsState(selected.toFloat(), tween(250), label = "DockAltalight")
     BoxWithConstraints(
         modifier = modifier
             .height(DockHeight)

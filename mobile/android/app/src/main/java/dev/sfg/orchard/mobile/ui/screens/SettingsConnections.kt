@@ -54,7 +54,7 @@ internal enum class ConnectionService(val title: String, val blurb: String) {
     Spotify("Spotify", "Canvas videos in the player"),
     Qobuz("Qobuz", "Lossless and Hi-Res audio"),
     AppleMusic("Apple Music", "Connect your Apple Music subscription"),
-    Orchard("Orchard Account", "Use your account across devices"),
+    Orchard("Cuenta SONIQRA IA", "Usa tu cuenta en tus dispositivos"),
 }
 
 /** One-line state for a service; [summary] doubles as the row subtitle. */
@@ -79,7 +79,7 @@ internal fun connectionStatuses(
     ConnectionService.Lastfm to when (lastfmState) {
         is LastfmState.Connected -> ConnectionStatus(true, "Scrobbling on")
         LastfmState.Connecting -> ConnectionStatus(false, "Starting browser authorization…")
-        is LastfmState.Pending -> ConnectionStatus(false, "Approve Orchard in your browser, then finish")
+        is LastfmState.Pending -> ConnectionStatus(false, "Approve SONIQRA IA in your browser, then finish")
         is LastfmState.Error -> ConnectionStatus(false, lastfmState.message)
         LastfmState.SignedOut -> ConnectionStatus(false, ConnectionService.Lastfm.blurb)
     },

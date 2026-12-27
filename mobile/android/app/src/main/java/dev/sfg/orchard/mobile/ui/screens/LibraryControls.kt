@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class LibrarySort(val label: String) {
-    ADDED("Recently added"),
+    ADDED("Agregadas recientemente"),
     TITLE("A to Z"),
 }
 
@@ -185,11 +185,11 @@ internal fun LibraryShortcuts(likedCount: Int, downloadedCount: Int, onLiked: ()
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ShortcutTile(
-            "Liked songs", songCountLabel(likedCount), Icons.Rounded.Favorite,
+            "Canciones que te gustan", songCountLabel(likedCount), Icons.Rounded.Favorite,
             onLiked, Modifier.weight(1f),
         )
         ShortcutTile(
-            "Downloads", if (downloadedCount == 0) "None yet" else "${songCountLabel(downloadedCount)} offline", Icons.Rounded.DownloadDone,
+            "Descargas", if (downloadedCount == 0) "Ninguna todavía" else "${songCountLabel(downloadedCount)} offline", Icons.Rounded.DownloadDone,
             onDownloads, Modifier.weight(1f),
         )
     }

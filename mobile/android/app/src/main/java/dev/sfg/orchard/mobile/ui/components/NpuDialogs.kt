@@ -128,7 +128,7 @@ private fun NpuOfferDialog(brand: String, downloadMb: Long?, downloading: Boolea
         if (downloadMb != null) {
             Spacer(Modifier.height(10.dp))
             Text(
-                if (downloading) "Downloading NPU support…" else "One-time download, about $downloadMb MB",
+                if (downloading) "Descargando NPU support…" else "One-time download, about $downloadMb MB",
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = LocalAccent.current,
             )
@@ -155,7 +155,7 @@ private fun NpuCompilingDialog(brand: String) {
     NpuDialog(Icons.Rounded.Memory, pulse = true, onDismiss = null) {
         DialogTitle("Optimizing for your NPU")
         Spacer(Modifier.height(10.dp))
-        DialogBody("Orchard is preparing Adaptive Mix's models for your $brand NPU. This only happens once.")
+        DialogBody("SONIQRA IA is preparing Adaptive Mix's models for your $brand NPU. This only happens once.")
         Spacer(Modifier.height(18.dp))
         LinearProgressIndicator(
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),

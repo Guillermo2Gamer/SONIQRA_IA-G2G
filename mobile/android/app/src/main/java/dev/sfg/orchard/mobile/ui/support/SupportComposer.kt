@@ -119,7 +119,7 @@ internal fun SupportComposer(
         Field(
             value = draft.body,
             placeholder = when (draft.kind) {
-                "feature" -> "What would you like Orchard to do, and what would you use it for?"
+                "feature" -> "What would you like SONIQRA IA to do, and what would you use it for?"
                 "feedback" -> "Tell us what you think."
                 else -> "What happened, and what did you expect? Steps that make it happen again help the most."
             },

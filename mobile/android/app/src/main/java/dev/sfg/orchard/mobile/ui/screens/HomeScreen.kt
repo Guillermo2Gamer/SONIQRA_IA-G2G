@@ -280,7 +280,7 @@ fun HomeScreen(data: HomeData) {
                                 MessagePanel(
                                     title = "Sin música descargada",
                                     message = if (data.loadError != null) {
-                                        "Home could not load. Try again, or download tracks to listen without it."
+                                        "Inicio could not load. Try again, or download tracks to listen without it."
                                     } else {
                                         "You are currently offline. Connect to the internet to stream music, or download tracks to listen offline."
                                     },

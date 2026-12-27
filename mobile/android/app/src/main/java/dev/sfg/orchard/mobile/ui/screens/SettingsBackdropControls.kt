@@ -41,8 +41,8 @@ internal fun BackdropControls(settings: OrchardSettings, onSettings: (OrchardSet
         Column {
             PanelDivider()
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                BackdropSlider("Speed", settings.backdropSpeed, 0f..3f) { onSettings(settings.copy(backdropSpeed = it)) }
-                BackdropSlider("Intensity", settings.backdropIntensity, 0f..2f) { onSettings(settings.copy(backdropIntensity = it)) }
+                BackdropSlider("Velocidad", settings.backdropSpeed, 0f..3f) { onSettings(settings.copy(backdropSpeed = it)) }
+                BackdropSlider("Intensidad", settings.backdropIntensity, 0f..2f) { onSettings(settings.copy(backdropIntensity = it)) }
                 BackdropSlider("Saturation", settings.backdropSaturation, 0f..3f) { onSettings(settings.copy(backdropSaturation = it)) }
                 BackdropSlider("Brightness", settings.backdropBrightness, 0f..2f) { onSettings(settings.copy(backdropBrightness = it)) }
             }

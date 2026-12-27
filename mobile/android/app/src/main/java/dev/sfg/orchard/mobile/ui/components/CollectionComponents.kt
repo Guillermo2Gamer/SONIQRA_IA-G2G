@@ -81,7 +81,7 @@ fun CollectionTopBar(
     onSearchQueryChange: ((String) -> Unit)? = null,
     onCloseSearch: (() -> Unit)? = null,
     searchPlaceholder: String = "Find in playlist",
-    aboutLabel: String = "About",
+    aboutLabel: String = "Acerca de",
     onDownload: (() -> Unit)? = null,
     isDownloaded: Boolean = false,
     saveInBar: Boolean = false,
@@ -105,7 +105,7 @@ fun CollectionTopBar(
     // No frosted backing: the icons sit directly on the art or page tint.
     DetailFloatingChrome(onBack = onBack, scrimProgress = scrimProgress, modifier = modifier, transparent = true) {
         if (onSearch != null) {
-            ChromeAction(Icons.Rounded.Search, "Search in collection", onSearch)
+            ChromeAction(Icons.Rounded.Search, "Buscar in collection", onSearch)
         }
         if (!saveInBar) {
             ChromeAction(Icons.Rounded.IosShare, "Share", onShare)

@@ -71,7 +71,7 @@ internal fun DeleteDownloadsRow(downloadedBytes: Long, onDelete: () -> Unit) {
 
     SettingsRow(
         title = "Delete all downloads",
-        subtitle = "Removes offline songs and motion covers ($formattedSize used)",
+        subtitle = "Removes offline songs and motion covers ($formattedSize usado)",
         icon = Icons.Rounded.DeleteForever,
         titleColor = CanopyColors.Danger,
         iconTint = CanopyColors.Danger,
@@ -92,7 +92,7 @@ internal fun DeleteDownloadsRow(downloadedBytes: Long, onDelete: () -> Unit) {
                         color = CanopyColors.Text,
                     )
                     Text(
-                        "Songs remain in your library and can be downloaded again.",
+                        "Canciones remain in your library and can be downloaded again.",
                         style = MaterialTheme.typography.bodySmall,
                         color = CanopyColors.Muted,
                     )
@@ -110,7 +110,7 @@ internal fun DeleteDownloadsRow(downloadedBytes: Long, onDelete: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmDialog = false }) {
-                    Text("Cancel", color = CanopyColors.Muted)
+                    Text("Cancelar", color = CanopyColors.Muted)
                 }
             },
             containerColor = CanopyColors.Surface,

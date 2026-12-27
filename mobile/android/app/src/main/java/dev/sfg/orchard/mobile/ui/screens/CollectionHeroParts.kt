@@ -174,7 +174,7 @@ internal fun shareCollection(context: Context, detail: BrowseDetail, onShare: ((
     val artistName = collectionArtistName(detail)
     val target = if (artistName.isNotBlank()) "${detail.title} by $artistName" else detail.title
     val intent = Intent(Intent.ACTION_SEND).apply {
-        putExtra(Intent.EXTRA_TEXT, "Listen to $target on Orchard")
+        putExtra(Intent.EXTRA_TEXT, "Listen to $target on SONIQRA IA")
         type = "text/plain"
     }
     context.startActivity(Intent.createChooser(intent, "Share ${detail.title}"))
@@ -286,7 +286,7 @@ internal fun BestMixDownloadPrompt(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Downloading $trackCount song${if (trackCount == 1) "" else "s"} could take up to ~$estimatedMb MB of storage.",
+                    "Descargando $trackCount song${if (trackCount == 1) "" else "s"} could take up to ~$estimatedMb MB of storage.",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = LocalAccent.current,
                 )
@@ -302,7 +302,7 @@ internal fun BestMixDownloadPrompt(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                Text("Cancelar", color = Color.White.copy(alpha = 0.7f))
             }
         },
         shape = RoundedCornerShape(20.dp),

@@ -207,7 +207,7 @@ private fun firstNameOf(auth: AuthState): String =
     (auth as? AuthState.SignedIn)?.displayName?.trim()?.split(" ")?.firstOrNull()?.ifBlank { null }
         ?: "Guille"
 
-/** Rail header led by the account avatar, e.g. "Your playlists / Khyren Joseph". */
+/** Rail header led by the account avatar, e.g. "Tus playlists / Khyren Joseph". */
 @Composable
 internal fun AccountSectionTitle(
     label: String,

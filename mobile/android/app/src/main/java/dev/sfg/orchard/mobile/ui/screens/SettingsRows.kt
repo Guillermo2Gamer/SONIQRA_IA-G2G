@@ -320,7 +320,7 @@ internal fun QualityRow(
             Column {
                 RowTitle(title)
                 RowSubtitle(
-                    value.description + if (!linked) ". Max needs a linked Qobuz account." else "",
+                    value.description + if (!linked) ". Máxima needs a linked Qobuz account." else "",
                 )
             }
         }
@@ -344,7 +344,7 @@ internal fun NonMusicSkipRow(value: NonMusicSkipMode, onChange: (NonMusicSkipMod
                 RowTitle("Non-music parts")
                 RowSubtitle(
                     when (value) {
-                        NonMusicSkipMode.OFF -> "Songs play through, talking and all"
+                        NonMusicSkipMode.OFF -> "Canciones play through, talking and all"
                         NonMusicSkipMode.BUTTON -> "Show a Skip button over talking intros, skits and applause"
                         NonMusicSkipMode.AUTO -> "Skip talking intros, skits and applause automatically"
                     } + ". Sections come from SponsorBlock volunteers; lyrics stay in sync because skipping just seeks.",
@@ -366,8 +366,8 @@ internal fun NonMusicSkipRow(value: NonMusicSkipMode, onChange: (NonMusicSkipMod
 
 internal val AudioQuality.label: String
     get() = when (this) {
-        AudioQuality.DATA_SAVER -> "Saver"; AudioQuality.NORMAL -> "Normal"; AudioQuality.HIGH -> "High"
-        AudioQuality.ATMOS -> "Atmos"; AudioQuality.MAX -> "Max"
+        AudioQuality.DATA_SAVER -> "Ahorro"; AudioQuality.NORMAL -> "Normal"; AudioQuality.HIGH -> "Alta"
+        AudioQuality.ATMOS -> "Atmos"; AudioQuality.MAX -> "Máxima"
     }
 
 private val AudioQuality.description: String

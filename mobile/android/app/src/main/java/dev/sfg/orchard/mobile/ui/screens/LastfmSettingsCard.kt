@@ -68,7 +68,7 @@ fun LastfmSettingsCard(
                 is LastfmState.Pending ->
                     IntegrationAction("Finish connection", onClick = onComplete)
                 is LastfmState.Connected ->
-                    IntegrationAction("Sign out of Last.fm", destructive = true, onClick = onDisconnect)
+                    IntegrationAction("Cerrar sesión of Last.fm", destructive = true, onClick = onDisconnect)
             }
         }
     }
@@ -78,7 +78,7 @@ private fun lastfmSubtitle(state: LastfmState): String =
     when (state) {
         LastfmState.SignedOut -> "Send now-playing updates and completed listens"
         LastfmState.Connecting -> "Starting browser authorization…"
-        is LastfmState.Pending -> "Approve Orchard in your browser, then finish here"
+        is LastfmState.Pending -> "Approve SONIQRA IA in your browser, then finish here"
         is LastfmState.Connected -> "Connected as ${state.user}"
         is LastfmState.Error -> state.message
     }

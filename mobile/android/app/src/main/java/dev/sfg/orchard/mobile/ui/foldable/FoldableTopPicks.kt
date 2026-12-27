@@ -64,9 +64,9 @@ private val PickGutter = 24.dp
 /** Cards shown per row, plus a 30% peek of the next. */
 private fun pickColumns(width: Dp): Int =
     when {
-        width >= 1100.dp -> 5
-        width >= 800.dp -> 4
-        width >= 560.dp -> 3
+        width >= 1100.dp -> 8
+        width >= 800.dp -> 6
+        width >= 560.dp -> 5
         else -> 2
     }
 
@@ -74,7 +74,7 @@ private fun pickColumns(width: Dp): Int =
 @Composable
 internal fun FoldableTopPicks(picks: List<TopPick>, width: Dp, onOpen: (CatalogItem) -> Unit) {
     val columns = pickColumns(width)
-    val cardWidth = maxOf(120.dp, (width - PickGutter * 2 - PickGap * columns) / (columns + 0.3f))
+    val cardWidth = maxOf(84.dp, (width - PickGutter * 2 - PickGap * columns) / (columns + 0.3f))
     LazyRow(
         contentPadding = PaddingValues(horizontal = PickGutter),
         horizontalArrangement = Arrangement.spacedBy(PickGap),

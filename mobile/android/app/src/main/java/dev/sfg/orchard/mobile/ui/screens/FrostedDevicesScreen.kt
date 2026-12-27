@@ -110,15 +110,15 @@ internal fun FrostedDevicesScreenContent(
                 Spacer(Modifier.height(14.dp))
             }
 
-            FrostedSectionHeader(title = "Orchard Connect")
+            FrostedSectionHeader(title = "SONIQRA IA Connect")
             Spacer(Modifier.height(8.dp))
             when {
                 !connect.available -> FrostedMessageBanner(
-                    "Sign in to your Orchard account in Settings to play on your other devices.",
+                    "Iniciar sesión to your SONIQRA IA account in Ajustes to play on your other devices.",
                 )
-                !connect.online -> FrostedMessageBanner("Reaching Orchard Connect…")
+                !connect.online -> FrostedMessageBanner("Reaching SONIQRA IA Connect…")
                 availableDevices.isEmpty() -> FrostedMessageBanner(
-                    "No other devices are online. Open Orchard on your computer and sign in to the same Orchard account.",
+                    "No other devices are online. Open SONIQRA IA on your computer and sign in to the same SONIQRA IA account.",
                 )
             }
             if (availableDevices.isNotEmpty()) {

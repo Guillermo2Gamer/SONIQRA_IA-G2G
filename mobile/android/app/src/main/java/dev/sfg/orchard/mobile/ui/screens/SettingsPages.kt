@@ -65,7 +65,7 @@ internal fun PlaybackPage(
     onAutoplayEnabled: ((Boolean) -> Unit)?,
 ) {
     val atmosAvailable = appleAtmosQualityAvailable(settings)
-    SectionLabel("Quality")
+    SectionLabel("Calidad")
     SettingsPanel(index = 1) {
         QualityRow(settings.audioQuality, { onSettings(settings.copy(audioQuality = it)) }, atmosAvailable = atmosAvailable)
         PanelDivider()
@@ -91,27 +91,27 @@ internal fun PlaybackPage(
         EqualizerRow(settings, onSettings)
         PanelDivider()
         ToggleRow(
-            title = "Exponential volume",
-            subtitle = "Finer control at low volumes with the media-volume buttons",
+            title = "Volumen exponencial",
+            subtitle = "Control más fino a volumen bajo",
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
             checked = settings.exponentialVolumeEnabled,
             onChecked = { onSettings(settings.copy(exponentialVolumeEnabled = it)) },
         )
         PanelDivider()
         ToggleRow(
-            title = "Volume normalization",
-            subtitle = "Even out volume differences between songs",
+            title = "Normalización de volumen",
+            subtitle = "Iguala el volumen entre canciones",
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
             checked = settings.volumeNormalizationEnabled,
             onChecked = { onSettings(settings.copy(volumeNormalizationEnabled = it)) },
         )
     }
 
-    SectionLabel("Queue", 4)
+    SectionLabel("Cola", 4)
     SettingsPanel(index = 5) {
         ToggleRow(
-            title = "Autoplay",
-            subtitle = "Keep playing related music when the queue runs out",
+            title = "Reproducción automática",
+            subtitle = "Sigue con música parecida al terminar la cola",
             icon = Icons.Rounded.Loop,
             checked = settings.autoplayEnabled,
             onChecked = { enabled ->
@@ -120,24 +120,24 @@ internal fun PlaybackPage(
         )
     }
 
-    SectionLabel("Devices", 6)
+    SectionLabel("Dispositivos", 6)
     SettingsPanel(index = 7) { ChromecastSettingsRow() }
 
     SectionLabel("YouTube Music", 8)
     SettingsPanel(index = 9) { YouTubeLanguageRow(settings.youtubeLanguage) { onSettings(settings.copy(youtubeLanguage = it)) } }
 
-    SectionLabel("Listening history", 8)
+    SectionLabel("Historial", 8)
     SettingsPanel(index = 9) {
         ToggleRow(
-            title = "Save plays to YouTube Music history",
-            subtitle = "Add songs you play in Orchard to your YouTube Music history",
+            title = "Guardar en historial de YouTube Music",
+            subtitle = "Las canciones que escuches se guardan en tu historial de YouTube Music",
             icon = Icons.Rounded.History,
             checked = settings.sendYouTubeHistory,
             onChecked = { onSettings(settings.copy(sendYouTubeHistory = it)) },
         )
         ToggleRow(
-            title = "Save plays to Apple Music history",
-            subtitle = "Songs you play in Orchard appear in Recently Played on your other Apple Music devices",
+            title = "Guardar en historial de Apple Music",
+            subtitle = "Lo que escuches aparece en Recientes en tus otros dispositivos Apple Music",
             icon = Icons.Rounded.History,
             checked = settings.sendAppleMusicHistory,
             onChecked = { onSettings(settings.copy(sendAppleMusicHistory = it)) },
@@ -154,43 +154,43 @@ internal fun AppearancePage(
     SectionLabel("Cambiar tema")
     SettingsPanel(index = 1) { ColourSourceRow(settings, onSettings) }
 
-    SectionLabel("Home", 2)
+    SectionLabel("Inicio", 2)
     SettingsPanel(index = 3) {
         ActionRow(
-            title = "Home screen layout",
-            subtitle = "Reorder and hide sections on Home",
+            title = "Diseño del Inicio",
+            subtitle = "Reordena y oculta secciones del Inicio",
             icon = Icons.Rounded.GridView,
             onClick = onHomeLayout,
         )
     }
 
-    SectionLabel("Navigation", 4)
+    SectionLabel("Navegación", 4)
     SettingsPanel(index = 5) {
         ToggleRow(
-            title = "Settings tab",
-            subtitle = "Show Settings in the bottom bar",
+            title = "Pestaña de Ajustes",
+            subtitle = "Muestra Ajustes en la barra inferior",
             icon = Icons.Rounded.Settings,
             checked = settings.showSettingsTab,
             onChecked = { onSettings(settings.copy(showSettingsTab = it)) },
         )
     }
 
-    SectionLabel("Player", 6)
+    SectionLabel("Reproductor", 6)
     SettingsPanel(index = 7) {
         ToggleRow(
-            title = "Player gestures",
-            subtitle = "Swipe to skip and tap to like on artwork",
+            title = "Gestos del reproductor",
+            subtitle = "Desliza para saltar y toca la portada para Me gusta",
             icon = Icons.Rounded.TouchApp,
             checked = settings.playerGesturesEnabled,
             onChecked = { onSettings(settings.copy(playerGesturesEnabled = it)) },
         )
     }
 
-    SectionLabel("Background", 8)
+    SectionLabel("Fondo", 8)
     SettingsPanel(index = 9) {
         ToggleRow(
-            title = "Animated background",
-            subtitle = "Let the cover's colours drift behind the app",
+            title = "Fondo animado",
+            subtitle = "Colores de la portada detrás de la app",
             icon = Icons.Rounded.AutoAwesome,
             checked = settings.animatedBackground,
             onChecked = { onSettings(settings.copy(animatedBackground = it)) },
@@ -302,7 +302,7 @@ internal fun StoragePage(
         ClearCacheRow(cacheSizeBytes = cacheSizeBytes, isClearing = isClearingCache, onClear = onClearCache)
     }
 
-    SectionLabel("Downloads", 2)
+    SectionLabel("Descargas", 2)
     SettingsPanel(index = 3) {
         SdCardDownloadsRow(settings, onSettings)
         PanelDivider()

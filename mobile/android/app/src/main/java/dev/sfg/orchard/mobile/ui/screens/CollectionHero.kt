@@ -201,7 +201,7 @@ internal fun CollectionHero(
         if (detail.description.isNotBlank()) {
             Spacer(Modifier.height(20.dp))
             HeroAbout(
-                title = if (isAlbum) "About this album" else "About this playlist",
+                title = if (isAlbum) "Acerca de this album" else "Acerca de this playlist",
                 text = detail.description,
                 html = detail.hasRichDescription(),
                 onLink = onOpenLink,
@@ -377,7 +377,7 @@ internal fun CollectionChrome(
         onSearchQueryChange = onSearchQueryChange,
         onCloseSearch = onCloseSearch,
         searchPlaceholder = "Find in $noun",
-        aboutLabel = "About this $noun",
+        aboutLabel = "Acerca de this $noun",
         onDownload = collectionDownloadAction(detail.tracks, downloadedTrackIds, onDownloadTracks, onRemoveDownloadTracks),
         isDownloaded = detail.tracks.isNotEmpty() && detail.tracks.all { it.id in downloadedTrackIds },
         // Phones carry save beside search; share and download sit in the hero band.

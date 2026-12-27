@@ -67,7 +67,7 @@ internal fun NewPlaylistSheet(
         dragHandle = { BottomSheetDefaults.DragHandle(color = CanopyColors.Muted.copy(alpha = 0.4f)) },
     ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text("New playlist", style = MaterialTheme.typography.titleLarge, color = CanopyColors.Text)
+            Text("Nueva playlist", style = MaterialTheme.typography.titleLarge, color = CanopyColors.Text)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -80,8 +80,8 @@ internal fun NewPlaylistSheet(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                if (local) "Songs stay where they are on your phone. Orchard only remembers the list."
-                else "Created on $service, private until you share it.",
+                if (local) "Canciones stay where they are on your phone. SONIQRA IA only remembers the list."
+                else "Creard on $service, private until you share it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = CanopyColors.Muted,
             )
@@ -96,9 +96,9 @@ internal fun NewPlaylistSheet(
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (local) {
-                    OutlinedButton(enabled = canCreate, onClick = { onCreate(title, true, true) }) { Text("Create and add songs") }
+                    OutlinedButton(enabled = canCreate, onClick = { onCreate(title, true, true) }) { Text("Crear and add songs") }
                 }
-                Button(enabled = canCreate, onClick = { onCreate(title, local, false) }) { Text("Create") }
+                Button(enabled = canCreate, onClick = { onCreate(title, local, false) }) { Text("Crear") }
             }
         }
     }

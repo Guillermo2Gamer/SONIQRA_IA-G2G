@@ -86,13 +86,13 @@ fun DownloadsScreen(
         item {
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 12.dp)) {
                 Text(
-                    "Downloads",
+                    "Descargas",
                     style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Text,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Offline tracks • ${formatStorageSize(totalBytesUsed)} used",
+                    "Offline tracks • ${formatStorageSize(totalBytesUsed)} usado",
                     style = MaterialTheme.typography.bodyMedium,
                     color = CanopyColors.Muted,
                 )
@@ -134,7 +134,7 @@ fun DownloadsScreen(
         } else if (active.isEmpty() && failed.isEmpty()) {
             item {
                 MessagePanel(
-                    title = "No downloaded tracks",
+                    title = "Sin canciones descargadas",
                     message = "Tap the '...' menu on any track to download it for offline listening.",
                 )
             }
@@ -266,7 +266,7 @@ internal fun DownloadingRow(
         }
         Spacer(Modifier.width(8.dp))
         IconButton(onClick = onCancel) {
-            Icon(Icons.Rounded.Delete, contentDescription = "Cancel download", tint = CanopyColors.Muted)
+            Icon(Icons.Rounded.Delete, contentDescription = "Cancelar download", tint = CanopyColors.Muted)
         }
     }
 }

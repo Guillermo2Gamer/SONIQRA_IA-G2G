@@ -181,7 +181,7 @@ internal fun ArtistDetailContent(
     val anchors = rows.mapIndexedNotNull { index, row ->
         when (row) {
             is ArtistRow.Title -> ArtistAnchor(row.title, index)
-            ArtistRow.About -> ArtistAnchor("About", index)
+            ArtistRow.About -> ArtistAnchor("Acerca de", index)
             else -> null
         }
     }
@@ -270,7 +270,7 @@ internal fun ArtistDetailContent(
 @Composable
 private fun ArtistAboutCard(detail: BrowseDetail, palette: ArtworkPalette, onOpen: (String) -> Unit) {
     HeroAbout(
-        title = "About",
+        title = "Acerca de",
         text = detail.description,
         collapsedLines = 4,
         html = detail.hasRichDescription(),

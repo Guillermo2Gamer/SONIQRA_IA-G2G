@@ -211,7 +211,7 @@ fun ReleaseNotesDialog(
                                 color = CanopyColors.Text,
                             )
                             Text(
-                                if (codename.isNotBlank()) "Orchard $version \"$codename\"" else "Orchard $version",
+                                if (codename.isNotBlank()) "SONIQRA IA $version \"$codename\"" else "SONIQRA IA $version",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CanopyColors.Muted,
                             )
@@ -291,7 +291,7 @@ fun ReleaseNotesDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Release notes",
+                        "Novedades",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,

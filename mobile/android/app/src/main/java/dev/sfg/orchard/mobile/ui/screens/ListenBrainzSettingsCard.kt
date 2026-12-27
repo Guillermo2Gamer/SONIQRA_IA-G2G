@@ -76,7 +76,7 @@ fun ListenBrainzSettingsCard(
                     IntegrationAction("Connect ListenBrainz", onClick = { showTokenDialog = true })
                 ListenBrainzState.Validating -> IntegrationAction("Validating token…", onClick = {})
                 is ListenBrainzState.Connected ->
-                    IntegrationAction("Sign out of ListenBrainz", destructive = true, onClick = onDisconnect)
+                    IntegrationAction("Cerrar sesión of ListenBrainz", destructive = true, onClick = onDisconnect)
             }
         }
     }
@@ -116,7 +116,7 @@ fun ListenBrainzSettingsCard(
             },
             dismissButton = {
                 TextButton(onClick = { showTokenDialog = false }) {
-                    Text("Cancel", color = CanopyColors.Muted)
+                    Text("Cancelar", color = CanopyColors.Muted)
                 }
             },
             containerColor = CanopyColors.Surface,

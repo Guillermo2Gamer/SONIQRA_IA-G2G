@@ -114,7 +114,7 @@ internal fun SettingsHub(
     SectionLabel("Music service", 2)
     SettingsPanel(index = 3) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            RowSubtitle("Powers Home, search, albums, artists and playlists.")
+            RowSubtitle("Powers Inicio, search, albums, artists and playlists.")
             SettingsSegmented(
                 options = listOf(YOUTUBE_SOURCE to "YouTube Music", APPLE_MUSIC_SOURCE to "Apple Music"),
                 selected = settings.homeSource,
@@ -216,7 +216,7 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
         cursorBrush = SolidColor(SettingsStyle.SageSoft),
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Search settings" },
+            .semantics { contentDescription = "Buscar settings" },
         decorationBox = { field ->
             Row(
                 Modifier
@@ -231,7 +231,7 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
                 Icon(Icons.Rounded.Search, contentDescription = null, tint = SettingsStyle.Description, modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) {
-                        Text("Search settings", color = SettingsStyle.Description, fontSize = 15.sp)
+                        Text("Buscar settings", color = SettingsStyle.Description, fontSize = 15.sp)
                     }
                     field()
                 }
@@ -290,13 +290,13 @@ private fun AccountCard(
                 }
             }
             when (auth) {
-                AuthState.SignedOut -> SettingsPill("Sign in", onSignIn, Modifier.fillMaxWidth())
+                AuthState.SignedOut -> SettingsPill("Iniciar sesión", onSignIn, Modifier.fillMaxWidth())
                 is AuthState.Error -> SettingsPill("Try again", onSignIn, Modifier.fillMaxWidth())
                 is AuthState.SignedIn -> {
                     val uriHandler = LocalUriHandler.current
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SettingsPill("Switch account", onSwitchAccount, Modifier.weight(1f))
-                        SettingsPill("Sign out", onSignOut, Modifier.weight(1f), destructive = true)
+                        SettingsPill("Cerrar sesión", onSignOut, Modifier.weight(1f), destructive = true)
                     }
                     SettingsPill("YouTube Music Recap", { uriHandler.openUri("https://music.youtube.com/recap") }, Modifier.fillMaxWidth())
                 }

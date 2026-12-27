@@ -42,8 +42,8 @@ internal fun offlinePlaylistItems(
             CatalogItem.Collection(
                 Playlist(
                     id = "offline_downloads",
-                    title = "Downloaded Music",
-                    author = "Orchard",
+                    title = "Descargadas Music",
+                    author = "SONIQRA IA",
                     artworkUrl =
                         downloadedTracks
                             .firstOrNull { it.artworkUrl.isNotBlank() }
@@ -151,7 +151,7 @@ internal fun discoverEntries(
     val fromLibrary = buildList {
         library.likedTracks.shuffled(random).forEach { add(DiscoverEntry(CatalogItem.Song(it), "From your likes")) }
         library.savedAlbums.forEach { add(DiscoverEntry(CatalogItem.Record(it), "From your library")) }
-        library.savedArtists.forEach { add(DiscoverEntry(CatalogItem.Performer(it), "Artists you follow")) }
+        library.savedArtists.forEach { add(DiscoverEntry(CatalogItem.Performer(it), "Artistas you follow")) }
         library.savedPlaylists.forEach { add(DiscoverEntry(CatalogItem.Collection(it), "From your library")) }
     }.filter { it.item.artworkUrl.isNotBlank() && isDiscoverable(it.item) }
 

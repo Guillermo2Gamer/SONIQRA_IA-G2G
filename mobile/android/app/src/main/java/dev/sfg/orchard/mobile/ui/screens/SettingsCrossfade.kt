@@ -94,7 +94,7 @@ internal fun CrossfadeRow(settings: OrchardSettings, onSettings: (OrchardSetting
                 ToggleRow(
                     title = "Adaptive mix",
                     subtitle = if (maxActive) {
-                        "Unavailable while audio quality is Max"
+                        "Unavailable while audio quality is Máxima"
                     } else {
                         "Place the overlap on the beat and end it where the music does"
                     },

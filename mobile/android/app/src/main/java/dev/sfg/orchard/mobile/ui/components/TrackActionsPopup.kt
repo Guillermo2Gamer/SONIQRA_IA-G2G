@@ -206,7 +206,7 @@ internal fun TrackActionsPopup(
                         onDismiss(); ui.repository.clearSongLyrics(track.id)
                     }
                 }
-                PopupActionRow(Icons.Rounded.Delete, "Remove from Library", slot++) {
+                PopupActionRow(Icons.Rounded.Delete, "Remove from Biblioteca", slot++) {
                     onDismiss(); ui.repository.removeSong(track.id)
                 }
             }

@@ -96,7 +96,7 @@ fun QobuzSettingsCard(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "Requires a Qobuz subscription, your own Qobuz API app, and Audio quality set to Max.",
+                text = "Requires a Qobuz subscription, your own Qobuz API app, and Audio quality set to Máxima.",
                 style = MaterialTheme.typography.bodySmall,
                 color = CanopyColors.Muted,
                 lineHeight = 18.sp,
@@ -133,7 +133,7 @@ fun QobuzSettingsCard(
 
                 Spacer(Modifier.height(12.dp))
 
-                IntegrationAction("Sign out of Qobuz", destructive = true, onClick = onDisconnect)
+                IntegrationAction("Cerrar sesión of Qobuz", destructive = true, onClick = onDisconnect)
             }
         }
     }

@@ -130,7 +130,7 @@ fun AnimatedFavoriteButton(liked: Boolean, onLiked: () -> Unit, modifier: Modifi
     ) {
         Icon(
             imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = if (liked) "Remove from liked songs" else "Save to liked songs",
+            contentDescription = if (liked) "Remove from canciones que te gustan" else "Save to canciones que te gustan",
             tint = if (liked) CanopyColors.Favorite else Color.White.copy(alpha = 0.75f),
             modifier = Modifier.size(28.dp),
         )

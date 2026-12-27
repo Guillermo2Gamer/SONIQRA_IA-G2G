@@ -120,7 +120,7 @@ internal fun SupportTimeline(state: SupportState) {
                     Text("Open on GitHub", color = SettingsStyle.Title, fontSize = 13.sp)
                 }
                 Text(
-                    "Reply on GitHub. Orchard checks for news every few minutes and tells you when something happens.",
+                    "Reply on GitHub. SONIQRA IA checks for news every few minutes and tells you when something happens.",
                     color = SettingsStyle.Caption,
                     fontSize = 12.sp,
                 )

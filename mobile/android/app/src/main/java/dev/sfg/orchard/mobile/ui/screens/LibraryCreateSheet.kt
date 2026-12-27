@@ -100,21 +100,21 @@ internal fun LibraryCreateSheet(
         ) {
             Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 28.dp)) {
                 Text(
-                    "Create",
+                    "Crear",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Text,
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                 )
-                CreateRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "New playlist",
+                CreateRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Nueva playlist",
                     if (service != null) "On $service or this phone" else "Kept on this phone", accent = true) {
                     naming = true
                     onDismiss()
                 }
-                CreateRow(Icons.Rounded.AudioFile, "Add songs", "Pick audio files from this phone") {
+                CreateRow(Icons.Rounded.AudioFile, "Agregar canciones", "Elige archivos de audio de este teléfono") {
                     onDismiss()
                     addSongs()
                 }
-                CreateRow(Icons.Rounded.CreateNewFolder, "Add a folder", "Import every song in a folder") {
+                CreateRow(Icons.Rounded.CreateNewFolder, "Agregar una carpeta", "Importa todas las canciones de una carpeta") {
                     onDismiss()
                     addFolder()
                 }

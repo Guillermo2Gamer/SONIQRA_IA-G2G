@@ -183,7 +183,7 @@ fun SpotifyLoginScreen(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            "Failed to load Spotify login",
+                            "Fallaron to load Spotify login",
                             style = MaterialTheme.typography.titleMedium,
                             color = CanopyColors.Danger,
                         )

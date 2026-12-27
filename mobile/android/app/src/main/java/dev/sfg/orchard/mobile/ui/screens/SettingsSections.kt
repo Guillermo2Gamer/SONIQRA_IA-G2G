@@ -78,10 +78,10 @@ internal fun ArtworkPage(settings: OrchardSettings, onSettings: (OrchardSettings
         )
     }
 
-    SectionLabel("Quality", 2)
+    SectionLabel("Calidad", 2)
     SettingsPanel(index = 3) { ArtworkQualityRows(settings, onSettings) }
 
-    SectionLabel("Sources", 4)
+    SectionLabel("Fuentes", 4)
     SettingsPanel(index = 5) { ArtworkSourceOrder(settings, onSettings) }
 }
 
@@ -103,33 +103,33 @@ internal fun AboutPage(
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 6.dp, top = 20.dp)) {
         Text(
-            "Orchard ${BuildConfig.VERSION_NAME}",
+            "SONIQRA IA ${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
             color = SettingsStyle.Title,
         )
         if (BuildConfig.CODENAME.isNotBlank()) RowSubtitle("\"${BuildConfig.CODENAME}\"")
     }
 
-    SectionLabel("Updates", 1)
+    SectionLabel("Actualizaciones", 1)
     SettingsPanel(index = 2) {
         val available = (updateState as? UpdateState.Available)?.metadata
         if (available != null) {
             ActionRow(
-                title = "Update available (${available.version})",
-                subtitle = if (available.codename.isNotBlank()) "\"${available.codename}\" • Tap to install" else "Tap to install",
+                title = "Actualización disponible (${available.version})",
+                subtitle = if (available.codename.isNotBlank()) "\"${available.codename}\" • Tap to install" else "Toca para instalar",
                 icon = Icons.Rounded.SystemUpdate,
                 onClick = { onInstallUpdate(available) },
             )
             PanelDivider()
             ActionRow(
-                title = "Release notes",
-                subtitle = "View changes in Orchard ${available.version}",
+                title = "Novedades",
+                subtitle = "Ver cambios en SONIQRA IA ${available.version}",
                 icon = Icons.Rounded.Description,
                 onClick = onShowNotes,
             )
         } else {
             ActionRow(
-                title = "Release notes",
+                title = "Novedades",
                 subtitle = updateSubtitle(settings),
                 icon = Icons.Rounded.Description,
                 onClick = onShowNotes,
@@ -137,8 +137,8 @@ internal fun AboutPage(
             if (BuildConfig.UPDATER_ENABLED) {
                 PanelDivider()
                 ActionRow(
-                    title = "Check for updates",
-                    subtitle = "Check for newer Orchard releases",
+                    title = "Buscar actualizaciones",
+                    subtitle = "Buscar actualizaciones de SONIQRA IA",
                     icon = Icons.Rounded.SystemUpdate,
                     onClick = onCheckForUpdates,
                 )
@@ -147,8 +147,8 @@ internal fun AboutPage(
         if (BuildConfig.UPDATER_ENABLED) {
             PanelDivider()
             ToggleRow(
-                title = "Beta channel",
-                subtitle = "Get beta builds from GitHub releases. Beta builds may be less stable.",
+                title = "Canal beta",
+                subtitle = "Versiones beta desde GitHub; pueden ser menos estables.",
                 icon = Icons.Rounded.Science,
                 checked = settings.betaChannelEnabled,
                 onChecked = { onSettings(settings.copy(betaChannelEnabled = it)) },
@@ -157,11 +157,20 @@ internal fun AboutPage(
     }
 
     val uriHandler = LocalUriHandler.current
-    SectionLabel("Community", 3)
+    SectionLabel("Crédito", 3)
     SettingsPanel(index = 4) {
         ActionRow(
-            title = "Orchard Discord",
-            subtitle = "Previews, help and release news",
+            title = "Basado en Orchard",
+            subtitle = "SONIQRA IA es un fork de Orchard (SFG545), licencia AGPL-3.0",
+            icon = Icons.Rounded.Info,
+            onClick = {},
+        )
+    }
+    SectionLabel("Comunidad", 5)
+    SettingsPanel(index = 6) {
+        ActionRow(
+            title = "Comunidad SONIQRA IA",
+            subtitle = "Ayuda y novedades",
             icon = Icons.Rounded.Groups,
             // openUri throws when no app handles the link.
             onClick = { runCatching { uriHandler.openUri(DISCORD_INVITE_URL) } },
@@ -170,7 +179,7 @@ internal fun AboutPage(
 }
 
 private fun updateSubtitle(settings: OrchardSettings): String = when {
-    !BuildConfig.UPDATER_ENABLED -> "Updates disabled"
-    settings.betaChannelEnabled -> "Beta channel • Up to date"
-    else -> "Up to date"
+    !BuildConfig.UPDATER_ENABLED -> "Actualizaciones desactivadas"
+    settings.betaChannelEnabled -> "Canal beta • Al día"
+    else -> "Al día"
 }

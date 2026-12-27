@@ -105,7 +105,7 @@ internal fun PlaylistEditBar(
             label = { Text(if (editing) "Done" else "Edit") },
         )
         if (local != null && editing) {
-            AssistChip(onClick = local.onAddSongs, label = { Text("Add songs") })
+            AssistChip(onClick = local.onAddSongs, label = { Text("Agregar canciones") })
             AssistChip(onClick = local.onAddFolder, label = { Text("Add folder") })
             AssistChip(onClick = local.onPickCover, label = { Text("Cover") })
             local.onClearCover?.let { AssistChip(onClick = it, label = { Text("Auto cover") }) }
@@ -122,7 +122,7 @@ internal fun PlaylistEditBar(
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = { local.onRename(name); renaming = false }) { Text("Rename") }
             },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancelar") } },
         )
     }
     if (local != null && confirmingDelete) {
@@ -131,7 +131,7 @@ internal fun PlaylistEditBar(
             title = { Text("Delete “$title”?") },
             text = { Text("Your songs stay on your phone. Only the playlist goes away.") },
             confirmButton = { TextButton(onClick = { confirmingDelete = false; local.onDelete() }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Cancelar") } },
         )
     }
 }

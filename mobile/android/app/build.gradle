@@ -89,7 +89,7 @@ android {
         minSdk = orchardMinSdk
         targetSdk = 36
         versionCode = 20012
-        versionName = '2.0.0-beta.13'
+        versionName = '1.0.0'
         buildConfigField 'String', 'CODENAME', '"Macros Reattempts"'
         // The upstream updater points at Orchard releases, whose APK has a
         // different package and signing key. Keep it off until SONIQRA IA has
@@ -147,8 +147,8 @@ android {
             // FileProvider authority is declared as `${applicationId}.provider`, and UpdateManager
             // reads `context.packageName`.
             applicationIdSuffix = '.debug'
-            versionNameSuffix = '-debug'
-            resValue 'string', 'app_name', 'SONIQRA IA Debug'
+            versionNameSuffix = ''
+            resValue 'string', 'app_name', 'SONIQRA IA'
             buildConfigField 'boolean', 'UPDATER_ENABLED', 'false'
             ndk {
                 abiFilters += orchardDebugAbis
@@ -191,7 +191,7 @@ android {
             versionNameSuffix = '-canary-x86'
             // A generated value takes priority over Canary's source-set label without
             // replacing an inherited build-type value (which AGP warns about).
-            resValue 'string', 'app_name', 'SONIQRA IA Canary x86_64'
+            resValue 'string', 'app_name', 'SONIQRA IA'
             ndk {
                 abiFilters.clear()
                 abiFilters += ['x86_64']
@@ -202,7 +202,7 @@ android {
             initWith canaryFast
             applicationIdSuffix = '.canaryx86'
             versionNameSuffix = '-canary-fast-x86'
-            resValue 'string', 'app_name', 'SONIQRA IA Canary Fast x86_64'
+            resValue 'string', 'app_name', 'SONIQRA IA'
             matchingFallbacks = ['release']
             ndk {
                 abiFilters.clear()

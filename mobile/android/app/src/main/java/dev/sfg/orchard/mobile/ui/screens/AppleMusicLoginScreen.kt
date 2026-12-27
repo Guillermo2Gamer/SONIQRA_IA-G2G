@@ -81,7 +81,7 @@ fun AppleMusicLoginScreen(onDone: () -> Unit) {
         error = try {
             val account = OrchardAccountService.get(context)
             val accessToken = account.accessToken()
-                ?: throw AppleMusicSignInException("Sign in to your Orchard account first.")
+                ?: throw AppleMusicSignInException("Iniciar sesión to your SONIQRA IA account first.")
             developerToken = AppleMusicDeveloperTokenClient(account.serviceUrl).fetch(accessToken).value
             ""
         } catch (e: CancellationException) {
@@ -99,7 +99,7 @@ fun AppleMusicLoginScreen(onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Sign in to Apple Music") },
+            title = { Text("Iniciar sesión to Apple Music") },
             navigationIcon = {
                 IconButton(onClick = onDone) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")

@@ -85,7 +85,7 @@ fun QobuzTokenLoginScreen(
         )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text(
-                "Orchard ships no Qobuz app. Enter the app ID and secret Qobuz issued to you, then a user ID and auth token from that app.",
+                "SONIQRA IA ships no Qobuz app. Enter the app ID and secret Qobuz issued to you, then a user ID and auth token from that app.",
                 style = MaterialTheme.typography.bodySmall,
                 color = CanopyColors.Muted,
                 lineHeight = 18.sp,
@@ -137,7 +137,7 @@ fun QobuzTokenLoginScreen(
                 Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(16.dp))
-            IntegrationAction(if (checking) "Checking…" else "Sign in") {
+            IntegrationAction(if (checking) "Checking…" else "Iniciar sesión") {
                 if (checking || userId.isBlank() || token.isBlank() || appId.isBlank() || appSecret.isBlank()) return@IntegrationAction
                 checking = true
                 errorMessage = ""

@@ -161,7 +161,7 @@ internal fun HomeSectionTitle(
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
-                            text = actionLabel ?: "Play all",
+                            text = actionLabel ?: "Reproducir todo",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = CanopyColors.Text,
                             maxLines = 1,

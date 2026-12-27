@@ -43,17 +43,17 @@ private data class NoticePage(val title: String, val body: String)
 
 private val pages = listOf(
     NoticePage(
-        "This version of Orchard is no longer getting updates",
-        "This is the final update for this version. All future Orchard update announcements will be posted on Discord.",
+        "This version of SONIQRA IA is no longer getting updates",
+        "This is the final update for this version. All future SONIQRA IA update announcements will be posted on Discord.",
     ),
     NoticePage(
-        "What’s coming in Orchard Mobile v2",
-        "Orchard Mobile v2 is being rewritten for Android and iOS on a new codebase. " +
+        "What’s coming in SONIQRA IA Mobile v2",
+        "SONIQRA IA Mobile v2 is being rewritten for Android and iOS on a new codebase. " +
             "It will bring Adaptive Mix v2, a new updater, and performance optimizations.",
     ),
     NoticePage(
-        "Final warning: follow Orchard on Discord",
-        "This version won’t receive another update. You’ll need to follow the Orchard Discord for future release announcements and download links.",
+        "Final warning: follow SONIQRA IA on Discord",
+        "This version won’t receive another update. You’ll need to follow the Comunidad SONIQRA IA for future release announcements and download links.",
     ),
 )
 
@@ -102,14 +102,14 @@ internal fun FinalUpdateNotice(onAcknowledged: () -> Unit) {
                         }
                     },
                 ) {
-                    Text(if (secondsLeft > 0) "Continue in $secondsLeft s" else "Continue")
+                    Text(if (secondsLeft > 0) "Continuar in $secondsLeft s" else "Continuar")
                 }
             }
         },
         dismissButton = if (lastStep) {
             {
                 TextButton(enabled = secondsLeft == 0, onClick = onAcknowledged) {
-                    Text(if (secondsLeft > 0) "Continue in $secondsLeft s" else "Got it")
+                    Text(if (secondsLeft > 0) "Continuar in $secondsLeft s" else "Got it")
                 }
             }
         } else null,

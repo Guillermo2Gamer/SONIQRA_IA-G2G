@@ -98,7 +98,7 @@ internal fun PlaylistPickerSheet(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Filter playlists") },
+                label = { Text("Filtrar playlists") },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
@@ -117,8 +117,8 @@ internal fun PlaylistPickerSheet(
                 if (matches.isEmpty()) {
                     item {
                         Text(
-                            if (playlists.isEmpty()) "No saved playlists yet. Save or create a playlist first."
-                            else "No matching playlists. Try another name.",
+                            if (playlists.isEmpty()) "Sin playlists guardadas yet. Save or create a playlist first."
+                            else "Sin playlists coincidentes. Try another name.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = CanopyColors.Muted,
                             modifier = Modifier.padding(vertical = 16.dp),
