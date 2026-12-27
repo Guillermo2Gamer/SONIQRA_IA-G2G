@@ -8,7 +8,8 @@ SONIQRA IA es el proyecto personal de Guille para una app Android de música con
 
 - **Android primero:** en desarrollo, todavía sin publicación en tienda ni Release.
 - Diseño aprobado: distribución estilo Spotify en horizontal, con cristal translúcido tipo FENORA.
-- GitHub Actions compila un APK debug y lo deja como artifact en el workflow **Android CI**.
+- **Aplicación aparte:** package Android `com.guillermo2g.soniqraia` (debug: `com.guillermo2g.soniqraia.debug`), para coexistir con Orchard sin reemplazarla.
+- APK debug: pendiente de habilitar/publicar el workflow **Android CI** en GitHub Actions; al correr, dejará el artifact `SONIQRA-IA-Debug-APK`.
 
 ## Base y créditos
 
