@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Launcher colours live here so a build type can restyle the icon by
-    overriding this file alone. All build types share the GTA VI week palette.
--->
+<!-- SONIQRA IA launcher colours: black background, orange-pink-purple S. -->
 <resources>
-    <color name="ic_launcher_background">#1A0B2E</color>
-    <color name="ic_launcher_gradient_start">#FFB648</color>
-    <color name="ic_launcher_gradient_center">#FF4D8D</color>
-    <color name="ic_launcher_gradient_end">#8E44D6</color>
+    <color name="ic_launcher_background">#000000</color>
+    <color name="ic_launcher_gradient_start">#FF8A65</color>
+    <color name="ic_launcher_gradient_center">#FF2D78</color>
+    <color name="ic_launcher_gradient_end">#8B46FF</color>
 </resources>
