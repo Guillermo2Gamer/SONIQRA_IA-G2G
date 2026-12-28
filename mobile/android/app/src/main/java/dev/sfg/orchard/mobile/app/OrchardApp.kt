@@ -44,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -183,7 +185,12 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     // Bug reports float above navigation so a capture can wander off and come back.
     val supportUi = dev.sfg.orchard.mobile.ui.support.rememberSupportUi()
 
+    val baseDensity = LocalDensity.current
     CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = baseDensity.density * settings.appZoom.coerceIn(0.8f, 1.3f),
+            fontScale = baseDensity.fontScale,
+        ),
         dev.sfg.orchard.mobile.ui.components.LocalAppLanguage provides settings.appLanguage,
         LocalAnimatedArtworkQuality provides settings.artworkQuality(isMetered),
         dev.sfg.orchard.mobile.ui.components.LocalLibraryUiLocal provides localLibraryUi,

@@ -66,6 +66,7 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
                 sendYouTubeHistory = values[SEND_YOUTUBE_HISTORY] ?: true,
                 youtubeLanguage = values[YOUTUBE_LANGUAGE] ?: "system",
                 appLanguage = values[APP_LANGUAGE]?.takeIf { it == "en" } ?: "es",
+                appZoom = (values[APP_ZOOM] ?: 1f).coerceIn(0.8f, 1.3f),
                 sendAppleMusicHistory = values[SEND_APPLE_MUSIC_HISTORY] ?: true,
                 downloadAnimatedArtwork = values[DOWNLOAD_ANIMATED_ARTWORK] ?: false,
                 downloadToSdCard = values[DOWNLOAD_TO_SD_CARD] ?: false,
@@ -149,6 +150,7 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
                 it[SEND_YOUTUBE_HISTORY] = value.sendYouTubeHistory
                 it[YOUTUBE_LANGUAGE] = value.youtubeLanguage
                 it[APP_LANGUAGE] = if (value.appLanguage == "en") "en" else "es"
+                it[APP_ZOOM] = value.appZoom.coerceIn(0.8f, 1.3f)
                 it[SEND_APPLE_MUSIC_HISTORY] = value.sendAppleMusicHistory
                 it[DOWNLOAD_ANIMATED_ARTWORK] = value.downloadAnimatedArtwork
                 it[DOWNLOAD_TO_SD_CARD] = value.downloadToSdCard
@@ -289,6 +291,7 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
         val SEND_YOUTUBE_HISTORY = booleanPreferencesKey("send_youtube_history")
         val YOUTUBE_LANGUAGE = stringPreferencesKey("youtube_language")
         val APP_LANGUAGE = stringPreferencesKey("soniqra_app_language")
+        val APP_ZOOM = floatPreferencesKey("soniqra_app_zoom")
         val SEND_APPLE_MUSIC_HISTORY = booleanPreferencesKey("send_apple_music_history")
         val DOWNLOAD_ANIMATED_ARTWORK = booleanPreferencesKey("download_animated_artwork")
         val DOWNLOAD_TO_SD_CARD = booleanPreferencesKey("download_to_sd_card")

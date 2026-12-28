@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sfg.orchard.mobile.model.OrchardSettings
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.settings.CacheManager
 
 @Composable
@@ -154,8 +155,28 @@ internal fun AppearancePage(
     SectionLabel("Cambiar tema")
     SettingsPanel(index = 1) { ColourSourceRow(settings, onSettings) }
 
-    SectionLabel("Inicio", 2)
+    SectionLabel(tr("Tamaño de la app", "App size"), 2)
     SettingsPanel(index = 3) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+            RowTitle(tr("Zoom de toda la app", "Whole-app zoom"))
+            RowSubtitle(tr("Más pequeño o más grande: ${(settings.appZoom * 100).toInt()}%", "Smaller or bigger: ${(settings.appZoom * 100).toInt()}%"))
+            androidx.compose.material3.Slider(
+                value = settings.appZoom,
+                onValueChange = { onSettings(settings.copy(appZoom = it)) },
+                valueRange = 0.8f..1.3f,
+                steps = 9,
+                colors = settingsSliderColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text("80%", color = SettingsStyle.Caption, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text("130%", color = SettingsStyle.Caption, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+
+    SectionLabel("Inicio", 4)
+    SettingsPanel(index = 5) {
         ActionRow(
             title = "Diseño del Inicio",
             subtitle = "Reordena y oculta secciones del Inicio",
@@ -164,7 +185,7 @@ internal fun AppearancePage(
         )
     }
 
-    SectionLabel("Navegación", 4)
+    SectionLabel("Navegación", 6)
     SettingsPanel(index = 5) {
         ToggleRow(
             title = "Pestaña de Ajustes",
@@ -175,7 +196,7 @@ internal fun AppearancePage(
         )
     }
 
-    SectionLabel("Reproductor", 6)
+    SectionLabel("Reproductor", 8)
     SettingsPanel(index = 7) {
         ToggleRow(
             title = "Gestos del reproductor",
@@ -186,7 +207,7 @@ internal fun AppearancePage(
         )
     }
 
-    SectionLabel("Fondo", 8)
+    SectionLabel("Fondo", 10)
     SettingsPanel(index = 9) {
         ToggleRow(
             title = "Fondo animado",
