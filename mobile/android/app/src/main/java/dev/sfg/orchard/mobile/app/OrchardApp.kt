@@ -32,6 +32,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -217,6 +218,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
         Scaffold(
             // Transparent so the artwork wash below shows through every screen.
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { padding ->
             // Collection artwork runs under the status bar, so those screens take no top inset.
             val contentInset = if (artworkUnderStatusBar) {
@@ -274,6 +276,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             }
 
             Box(Modifier.fillMaxSize()) {
+                if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopCenter))
                 if (!chromeHidden) {
                     Box(Modifier.fillMaxSize().then(contentInset)) {
                         if (isFoldable) {

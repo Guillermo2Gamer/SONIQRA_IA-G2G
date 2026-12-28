@@ -24,6 +24,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -103,74 +110,52 @@ fun OrchardDock(
     showSettings: Boolean = false,
     player: @Composable () -> Unit,
 ) {
-    val progress by animateFloatAsState(
-        targetValue = if (collapsed) 1f else 0f,
-        // M3 expressive default spatial spring.
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
-        label = "DockCollapse",
-    )
-    // Tabs finish shrinking first so the player never lands on a full-width pill.
-    val tabsProgress = (progress * 1.5f).coerceIn(0f, 1f)
-    val allDestinations = if (showSettings) destinations + settingsDestination else destinations
-    val selected = allDestinations.firstOrNull { it.route == currentRoute }
-        ?: settingsDestination.takeIf { showSettings && currentRoute == Routes.SETTINGS_HOME_LAYOUT }
-
-    Layout(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        content = {
-            Box(Modifier.dockGlass()) {
-                if (tabsProgress < 1f) {
-                    DockTabs(
-                        destinations = allDestinations,
-                        selected = selected,
-                        onSelect = onSelect,
-                        modifier = Modifier.alpha((1f - tabsProgress * 1.6f).coerceIn(0f, 1f)),
-                    )
-                }
-                if (tabsProgress > 0f) {
-                    IconButton(
-                        onClick = onExpand,
-                        modifier = Modifier.fillMaxSize().alpha(tabsProgress),
-                    ) {
-                        Icon(
-                            imageVector = (selected ?: destinations.first()).icon,
-                            contentDescription = "Mostrar pestañas",
-                            tint = Color.White,
-                        )
-                    }
+    // Spotify-style vertical chrome: mini player, then a full-width translucent
+    // bottom bar (Inicio / Buscar / Tu biblioteca / Crear) over the content.
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { player() }
+        val accent = LocalAccent.current
+        Row(
+            Modifier.fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.82f)),
+                    ),
+                )
+                .navigationBarsPadding()
+                .height(62.dp)
+                .padding(horizontal = 8.dp)
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tabs = listOf(
+                Triple("Inicio", Icons.Rounded.Home, currentRoute == Routes.HOME) to { onSelect(Routes.HOME) },
+                Triple("Buscar", Icons.Rounded.Search, currentRoute == Routes.SEARCH) to onSearch,
+                Triple("Tu biblioteca", Icons.Rounded.LibraryMusic, currentRoute == Routes.LIBRARY) to { onSelect(Routes.LIBRARY) },
+                Triple("Crear", Icons.Rounded.Add, false) to { onSelect(Routes.LIBRARY) },
+            )
+            tabs.forEach { (tab, action) ->
+                val (label, icon, selected) = tab
+                Column(
+                    Modifier.weight(1f).clickable(onClick = action).padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(icon, contentDescription = label, tint = if (selected) Color.White else Color.White.copy(alpha = 0.72f))
+                    Text(label, color = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                 }
             }
-            Box { player() }
-            Box(Modifier.dockGlass()) {
-                IconButton(onClick = onSearch, modifier = Modifier.fillMaxSize()) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = Color.White)
+            if (showSettings) {
+                Column(
+                    Modifier.weight(1f).clickable { onSelect(Routes.SETTINGS) }.padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(Icons.Rounded.Person, contentDescription = "Ajustes",
+                        tint = if (currentRoute == Routes.SETTINGS) Color.White else Color.White.copy(alpha = 0.72f))
+                    Text("Ajustes", color = Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                 }
             }
-        },
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val gap = DockGap.roundToPx()
-        val small = CollapsedSize.roundToPx()
-        val navH = lerp(NavHeight.roundToPx().toFloat(), small.toFloat(), progress).roundToInt()
-        val fab = navH
-
-        val tabsW = lerp((width - fab - gap).toFloat(), small.toFloat(), tabsProgress).roundToInt().coerceAtLeast(small)
-        val playerX = lerp(0f, (small + gap).toFloat(), progress).roundToInt()
-        val playerW = (lerp(width.toFloat(), (width - 2 * (small + gap)).toFloat(), progress).roundToInt()).coerceAtLeast(0)
-
-        val tabs = measurables[0].measure(Constraints.fixed(tabsW, navH))
-        val player = measurables[1].measure(Constraints(minWidth = playerW, maxWidth = playerW))
-        val search = measurables[2].measure(Constraints.fixed(fab, fab))
-
-        val restingH = if (player.height > 0) player.height + gap + NavHeight.roundToPx() else NavHeight.roundToPx()
-        val collapsedH = maxOf(small, player.height)
-        val height = lerp(restingH.toFloat(), collapsedH.toFloat(), progress).roundToInt()
-
-        layout(width, height) {
-            tabs.place(0, height - navH)
-            search.place(width - fab, height - fab)
-            // Placed last so it slides over the shrinking pill.
-            player.place(playerX, 0)
         }
     }
 }

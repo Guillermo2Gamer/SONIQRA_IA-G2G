@@ -55,6 +55,7 @@ class HomeActions(
     val playCollection: ((String, String) -> Unit)?,
     /** Plays the song over a queue of its radio. */
     val startMix: ((Track) -> Unit)? = null,
+    val fetchPodcasts: (suspend () -> List<CatalogItem>)? = null,
 )
 
 data class HomeSectionSheetState(

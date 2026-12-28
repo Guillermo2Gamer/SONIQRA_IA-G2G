@@ -85,7 +85,7 @@ internal fun GlassHomeHeader(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+            .padding(start = 20.dp, end = 12.dp, top = 34.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {

@@ -311,6 +311,14 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun fetchHomeSectionItems(browseId: String, params: String = "") = homeFeed.sectionItems(browseId, params)
 
+    /** Real podcast suggestions from catalog search, for the Podcasts chip. */
+    suspend fun podcastSuggestions(): List<CatalogItem> = runCatching {
+        val r = graph.catalogRouter.search("podcast")
+        (r.playlists.map { CatalogItem.Collection(it) } +
+            r.albums.map { CatalogItem.Record(it) } +
+            r.tracks.map { CatalogItem.Song(it) }).distinctBy { it.stableId }.take(20)
+    }.getOrDefault(emptyList())
+
     suspend fun fetchSectionItems(browseId: String, params: String = ""): List<CatalogItem> {
         if (browseId.isBlank()) return emptyList()
         return runCatching { graph.catalogRouter.sectionItems(browseId, params) }.getOrDefault(emptyList())

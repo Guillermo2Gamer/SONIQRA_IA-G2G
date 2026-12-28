@@ -48,6 +48,11 @@ import dev.sfg.orchard.mobile.ui.scroll.OrchardLazyColumn as LazyColumn
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -76,6 +81,12 @@ fun HomeScreen(data: HomeData) {
     val spotlight = data.spotlight
     val downloadedTracks = data.downloadedTracks
     val homeFilter = SoniqraHomeFilterState.current
+    var podcastSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    LaunchedEffect(homeFilter) {
+        if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isEmpty()) {
+            podcastSuggestions = actions.fetchPodcasts?.invoke().orEmpty()
+        }
+    }
 
     // Card style shared by several rails.
     val collectionCard: @Composable (CatalogItem) -> Unit = { item ->
@@ -158,7 +169,7 @@ fun HomeScreen(data: HomeData) {
             }
 
             val visibleSpotlight = spotlight.filter { itemMatchesHomeFilter(it.item, homeFilter) }
-            if (!offline && visibleSpotlight.isNotEmpty()) {
+            if (!offline && homeFilter == SoniqraHomeFilter.TODO && visibleSpotlight.isNotEmpty()) {
                 item {
                     DiscoverCarousel(
                         title = "Tu descubrimiento diario",
@@ -179,6 +190,20 @@ fun HomeScreen(data: HomeData) {
                 }
             }
 
+            if (homeFilter == SoniqraHomeFilter.MUSICA && data.quickPicks.isNotEmpty()) {
+                homeQuickPicks(
+                    data.quickPicks,
+                    data.seeAll("Música para ti", data.quickPicks.map { CatalogItem.Song(it) }),
+                    row = quickPickRow,
+                )
+            }
+            if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isNotEmpty()) {
+                homeRail(
+                    "Podcasts para ti", podcastSuggestions, "pod",
+                    data.seeAll("Podcasts para ti", podcastSuggestions),
+                    subtitle = "Sugerencias reales", card = collectionCard,
+                )
+            }
             if (homeFilter == SoniqraHomeFilter.DJ_IA) {
                 val djTracks = data.quickPicks.ifEmpty { data.topSongs }
                 item {
@@ -202,7 +227,7 @@ fun HomeScreen(data: HomeData) {
             if (homeFilter == SoniqraHomeFilter.PODCASTS &&
                 recents.isEmpty() && visibleSpotlight.isEmpty() &&
                 data.sections.none { section -> section.items.any { isPodcastItem(it, section.title) } } &&
-                data.playlists.none { isPodcastItem(it) }
+                data.playlists.none { isPodcastItem(it) } && podcastSuggestions.isEmpty()
             ) {
                 item {
                     MessagePanel(

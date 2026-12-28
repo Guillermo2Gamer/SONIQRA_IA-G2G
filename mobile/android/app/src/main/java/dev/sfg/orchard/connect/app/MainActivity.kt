@@ -1,4 +1,3 @@
-/*
  * Copyright (C) 2026 SFG545
  *
  * This file is part of Orchard.
@@ -33,6 +32,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import android.view.WindowManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sfg.orchard.mobile.app.OrchardApp
 import dev.sfg.orchard.mobile.app.OrchardViewModel
@@ -50,6 +53,11 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         dev.sfg.orchard.mobile.discord.DiscordNative.attach(this)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        hideSystemStatusBar()
         runCatching {
             com.google.android.gms.cast.framework.CastContext.getSharedInstance(this)
         }
@@ -60,6 +68,20 @@ class MainActivity : FragmentActivity() {
             OrchardTheme(useSystemColors = settings.useSystemColors, themeAccentArgb = settings.themeAccentArgb) {
                 OrchardApp(viewModel)
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemStatusBar()
+    }
+
+    private fun hideSystemStatusBar() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.statusBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
 

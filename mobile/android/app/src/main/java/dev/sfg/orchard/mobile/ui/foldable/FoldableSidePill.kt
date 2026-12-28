@@ -90,8 +90,7 @@ fun SoniqraSidebar(
                 ),
                 RectangleShape,
             )
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RectangleShape)
-            .padding(horizontal = 16.dp, vertical = 20.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 10.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
