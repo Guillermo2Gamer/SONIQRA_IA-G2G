@@ -313,11 +313,20 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
 
     /** Real podcast suggestions from catalog search, for the Podcasts chip. */
     /** YouTube video suggestions for the Videos mode (Koda-style switch, SONIQRA UI). */
-    suspend fun videoSuggestions(): List<CatalogItem> = runCatching {
-        val r = graph.catalogRouter.search("official music video")
-        (r.videos.map { CatalogItem.Song(it) } + r.tracks.map { CatalogItem.Song(it) })
-            .distinctBy { it.stableId }.take(20)
-    }.getOrDefault(emptyList())
+    suspend fun videoSuggestions(): List<CatalogItem> {
+        val found = mutableListOf<dev.sfg.orchard.mobile.model.Track>()
+        for (query in listOf("official music video", "music video", "video oficial")) {
+            if (found.size >= 20) break
+            runCatching { graph.catalogRouter.search(query) }.getOrNull()?.let { r ->
+                // Real videos first (OMV/UGC or the search videos shelf), audio last.
+                found += r.videos
+                found += r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() }
+                if (found.isEmpty()) found += r.tracks
+            }
+        }
+        return found.distinctBy { it.musicVideoId.ifBlank { it.id } }
+            .take(24).map { CatalogItem.Song(it) }
+    }
 
     suspend fun podcastSuggestions(): List<CatalogItem> = runCatching {
         val r = graph.catalogRouter.search("podcast")

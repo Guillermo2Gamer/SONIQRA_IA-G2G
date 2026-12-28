@@ -73,6 +73,7 @@ import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 import dev.sfg.orchard.mobile.ui.components.tr
+import dev.sfg.orchard.mobile.ui.components.soniqraFocus
 
 /** Masthead: mark and greeting as an eyebrow over the large title, avatar on the right. */
 @Composable
@@ -138,6 +139,7 @@ internal fun GlassHomeHeader(
                 .clip(CircleShape)
                 .background(if (videosActive) LocalAccent.current else Color.White.copy(alpha = 0.10f))
                 .border(1.dp, if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f), CircleShape)
+                .soniqraFocus(CircleShape)
                 .clickable {
                     SoniqraHomeFilterState.current =
                         if (videosActive) SoniqraHomeFilter.TODO else SoniqraHomeFilter.VIDEOS
@@ -176,6 +178,7 @@ internal fun SoniqraHomeChips() {
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (active) LocalAccent.current else Color.White.copy(alpha = 0.10f))
                     .border(1.dp, if (active) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                    .soniqraFocus(RoundedCornerShape(999.dp))
                     .clickable { SoniqraHomeFilterState.current = filter }
                     .padding(horizontal = 13.dp, vertical = 8.dp),
             ) {

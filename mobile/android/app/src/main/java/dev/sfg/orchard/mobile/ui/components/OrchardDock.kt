@@ -19,6 +19,7 @@
 
 package dev.sfg.orchard.mobile.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -137,7 +138,7 @@ fun OrchardDock(
             tabs.forEach { (tab, action) ->
                 val (label, icon, selected) = tab
                 Column(
-                    Modifier.weight(1f).clickable(onClick = action).padding(vertical = 6.dp),
+                    Modifier.weight(1f).soniqraFocus(RoundedCornerShape(14.dp)).clickable(onClick = action).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(icon, contentDescription = label, tint = if (selected) Color.White else Color.White.copy(alpha = 0.72f))
@@ -147,7 +148,7 @@ fun OrchardDock(
             }
             if (showSettings) {
                 Column(
-                    Modifier.weight(1f).clickable { onSelect(Routes.SETTINGS) }.padding(vertical = 6.dp),
+                    Modifier.weight(1f).soniqraFocus(RoundedCornerShape(14.dp)).clickable { onSelect(Routes.SETTINGS) }.padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(Icons.Rounded.Person, contentDescription = tr("Ajustes", "Settings"),

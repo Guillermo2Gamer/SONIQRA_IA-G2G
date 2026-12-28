@@ -26,7 +26,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.sfg.orchard.mobile.model.BuiltInHomeSection
@@ -78,6 +82,15 @@ fun FoldableHomeScreen(data: HomeData) {
     val picks = remember(data.sections, data.playlists, homeFilter) {
         topPicks(data).filter { itemMatchesHomeFilter(it.item, homeFilter) }
     }
+    var videoSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    var videosLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(homeFilter) {
+        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoSuggestions.isEmpty()) {
+            videosLoading = true
+            videoSuggestions = actions.fetchVideos?.invoke().orEmpty()
+            videosLoading = false
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val available = maxWidth
@@ -87,7 +100,17 @@ fun FoldableHomeScreen(data: HomeData) {
         ) {
             item { FoldableHomeHeader(auth = data.auth, onProfile = actions.openProfile) }
 
-            if (!offline && picks.size >= 2) {
+            if (homeFilter == SoniqraHomeFilter.VIDEOS) {
+                item {
+                    dev.sfg.orchard.mobile.ui.screens.SoniqraVideosSpace(
+                        items = videoSuggestions,
+                        loading = videosLoading,
+                        onBackToMusic = { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
+                    )
+                }
+            }
+
+            if (!offline && homeFilter != SoniqraHomeFilter.VIDEOS && picks.size >= 2) {
                 item {
                     FoldableTopPicks(picks, available, openCatalogItem)
                     Spacer(Modifier.height(36.dp))
@@ -127,7 +150,7 @@ fun FoldableHomeScreen(data: HomeData) {
 
             data.layout.forEach { config ->
                 if (!config.enabled) return@forEach
-                if (homeFilter == SoniqraHomeFilter.DJ_IA) return@forEach
+                if (homeFilter == SoniqraHomeFilter.DJ_IA || homeFilter == SoniqraHomeFilter.VIDEOS) return@forEach
                 if (homeFilter == SoniqraHomeFilter.PODCASTS &&
                     config.section != BuiltInHomeSection.YOUR_PLAYLISTS &&
                     config.section != BuiltInHomeSection.RECOMMENDATIONS

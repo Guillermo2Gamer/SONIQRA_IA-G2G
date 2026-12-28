@@ -9,7 +9,10 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.BatteryManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -102,17 +105,23 @@ fun SoniqraStatusBar(modifier: Modifier = Modifier) {
         }
     }
 
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(clock, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(
-            buildString {
-                append(network)
-                if (battery >= 0) append("   ").append(if (charging) "⚡" else "").append(battery).append("%")
-            },
-            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-        )
+    // Everything clustered at the left in one readable pill, a touch higher,
+    // so it never covers the profile avatar or the SONIQRA logo on the right.
+    Box(modifier.fillMaxWidth().padding(start = 10.dp, top = 3.dp)) {
+        Row(
+            Modifier
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 12.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(clock, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                buildString {
+                    append(network)
+                    if (battery >= 0) append("   ").append(if (charging) "⚡" else "").append(battery).append("%")
+                },
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+            )
+        }
     }
 }

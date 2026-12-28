@@ -83,12 +83,15 @@ fun HomeScreen(data: HomeData) {
     val homeFilter = SoniqraHomeFilterState.current
     var podcastSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
     var videoSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    var videosLoading by remember { mutableStateOf(false) }
     LaunchedEffect(homeFilter) {
         if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isEmpty()) {
             podcastSuggestions = actions.fetchPodcasts?.invoke().orEmpty()
         }
         if (homeFilter == SoniqraHomeFilter.VIDEOS && videoSuggestions.isEmpty()) {
+            videosLoading = true
             videoSuggestions = actions.fetchVideos?.invoke().orEmpty()
+            videosLoading = false
         }
     }
 
@@ -136,7 +139,7 @@ fun HomeScreen(data: HomeData) {
             }
 
             // Spotify-style compact recents grid in FENORA glass.
-            val recents = (data.playlists + data.artists).filter { itemMatchesHomeFilter(it, homeFilter) }.take(8)
+            val recents = if (homeFilter == SoniqraHomeFilter.VIDEOS) emptyList() else (data.playlists + data.artists).filter { itemMatchesHomeFilter(it, homeFilter) }.take(8)
             if (recents.isNotEmpty()) {
                 item {
                     Column(
@@ -210,18 +213,10 @@ fun HomeScreen(data: HomeData) {
             }
             if (homeFilter == SoniqraHomeFilter.VIDEOS) {
                 item {
-                    MessagePanel(
-                        "Videos de YouTube",
-                        "Modo video estilo SONIQRA. Toca Videos otra vez o Todo para volver a YouTube Music.",
-                        "YouTube Music",
-                        { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
-                    )
-                }
-                if (videoSuggestions.isNotEmpty()) {
-                    homeRail(
-                        "Videos para ti", videoSuggestions, "vid",
-                        data.seeAll("Videos para ti", videoSuggestions),
-                        subtitle = "YouTube", card = collectionCard,
+                    SoniqraVideosSpace(
+                        items = videoSuggestions,
+                        loading = videosLoading,
+                        onBackToMusic = { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
                     )
                 }
             }

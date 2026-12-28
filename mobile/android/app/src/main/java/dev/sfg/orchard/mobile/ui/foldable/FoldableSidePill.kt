@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sfg.orchard.mobile.ui.components.dockGlass
+import dev.sfg.orchard.mobile.ui.components.soniqraFocus
 import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.navigation.Routes
 
@@ -91,7 +92,7 @@ fun SoniqraSidebar(
                 ),
                 RectangleShape,
             )
-            .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 8.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 36.dp, bottom = 8.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -147,6 +148,7 @@ private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, onCl
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(background)
+            .soniqraFocus(RoundedCornerShape(14.dp))
             .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
