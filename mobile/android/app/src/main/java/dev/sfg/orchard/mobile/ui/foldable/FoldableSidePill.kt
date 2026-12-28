@@ -23,6 +23,7 @@ package dev.sfg.orchard.mobile.ui.foldable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -79,18 +82,25 @@ fun SoniqraSidebar(
     val filter = dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current
     Column(
         modifier = modifier
-            .width(224.dp)
+            .width(248.dp)
             .fillMaxHeight()
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
-            .dockGlass()
-            .padding(horizontal = 12.dp, vertical = 16.dp)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.45f)),
+                ),
+                RectangleShape,
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RectangleShape)
+            .padding(horizontal = 16.dp, vertical = 20.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             "SONIQRA IA",
             color = Color.White,
-            fontSize = 18.sp,
+            fontSize = 21.sp,
+            maxLines = 1,
+            softWrap = false,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(start = 12.dp, bottom = 14.dp),
         )
