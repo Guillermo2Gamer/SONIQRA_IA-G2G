@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
 /** Settings palette, shared with the desktop settings dialog so both read as one app. */
 internal object SettingsStyle {
@@ -86,8 +87,9 @@ internal fun SettingsSwitch(
         spring(dampingRatio = 0.55f, stiffness = 500f),
         label = "SwitchThumb",
     )
+    val accent = LocalAccent.current
     val track by animateColorAsState(
-        if (checked) SettingsStyle.SwitchOn else SettingsStyle.SwitchOff,
+        if (checked) accent else SettingsStyle.SwitchOff,
         tween(180),
         label = "SwitchTrack",
     )
@@ -114,8 +116,8 @@ internal fun SettingsSwitch(
 /** Slider tinted like the switch; ticks hidden so stepped sliders still read as continuous. */
 @Composable
 internal fun settingsSliderColors(): SliderColors = SliderDefaults.colors(
-    thumbColor = SettingsStyle.SageSoft,
-    activeTrackColor = SettingsStyle.SwitchOn,
+    thumbColor = LocalAccent.current,
+    activeTrackColor = LocalAccent.current,
     inactiveTrackColor = SettingsStyle.SwitchOff,
     activeTickColor = Color.Transparent,
     inactiveTickColor = Color.Transparent,

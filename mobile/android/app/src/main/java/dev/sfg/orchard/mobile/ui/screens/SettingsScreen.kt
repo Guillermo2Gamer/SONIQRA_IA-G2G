@@ -147,7 +147,8 @@ fun SettingsScreen(
         },
     )
 
-    CompositionLocalProvider(LocalAccent provides SettingsStyle.Sage) {
+    // Chosen accent flows through: no fixed green override in Settings.
+    run {
         // No fill: the app-level cover backdrop shows through the panels.
         Column(Modifier.fillMaxSize()) {
             SettingsHeader(
