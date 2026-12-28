@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import dev.sfg.orchard.mobile.ui.motion.riseIn
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.scroll.OrchardLazyColumn as LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -214,15 +215,15 @@ fun QueueTopControls(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (onShuffle != null && onRepeat != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QueueModeTile(
                     icon = Icons.Rounded.Shuffle,
-                    title = "Shuffle",
-                    status = if (shuffle) "On" else "Off",
+                    title = tr("Aleatorio", "Shuffle"),
+                    status = if (shuffle) tr("Activado", "On") else tr("Desactivado", "Off"),
                     active = shuffle,
                     tint = ShuffleTint,
                     onClick = onShuffle,
@@ -230,11 +231,11 @@ fun QueueTopControls(
                 )
                 QueueModeTile(
                     icon = if (repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    title = "Repeat",
+                    title = tr("Repetir", "Repeat"),
                     status = when (repeatMode) {
-                        RepeatMode.OFF -> "Off"
-                        RepeatMode.ALL -> "All"
-                        RepeatMode.ONE -> "One"
+                        RepeatMode.OFF -> tr("Desactivado", "Off")
+                        RepeatMode.ALL -> tr("Todo", "All")
+                        RepeatMode.ONE -> tr("Una", "One")
                     },
                     active = repeatMode != RepeatMode.OFF,
                     tint = RepeatTint,
@@ -243,14 +244,14 @@ fun QueueTopControls(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QueueModeTile(
                 icon = Icons.Rounded.Bedtime,
-                title = "Sleep timer",
+                title = tr("Temporizador", "Sleep timer"),
                 status = when {
-                    sleepTimerEndOfTrack -> "End of track"
-                    sleepTimerRemainingSeconds > 0 -> "${(sleepTimerRemainingSeconds + 59) / 60} min left"
-                    else -> "Off"
+                    sleepTimerEndOfTrack -> tr("Al terminar la canción", "End of track")
+                    sleepTimerRemainingSeconds > 0 -> tr("Quedan ${(sleepTimerRemainingSeconds + 59) / 60} min", "${(sleepTimerRemainingSeconds + 59) / 60} min left")
+                    else -> tr("Desactivado", "Off")
                 },
                 active = sleepActive,
                 tint = SleepTint,
@@ -260,12 +261,12 @@ fun QueueTopControls(
             if (onAutoplayEnabled != null) {
                 QueueModeTile(
                     icon = Icons.Rounded.AllInclusive,
-                    title = "Reproducción automática",
+                    title = tr("Reproducción automática", "Autoplay"),
                     status = when {
-                        !autoplayEnabled -> "Off"
-                        autoplayLoading -> "Finding songs…"
+                        !autoplayEnabled -> tr("Desactivado", "Off")
+                        autoplayLoading -> tr("Buscando canciones…", "Finding songs…")
                         autoplayError.isNotBlank() -> autoplayError
-                        else -> "On"
+                        else -> tr("Activado", "On")
                     },
                     active = autoplayEnabled,
                     tint = AutoplayTint,
@@ -290,16 +291,16 @@ private fun QueueModeTile(
     Surface(
         onClick = onClick,
         color = Color.White.copy(alpha = if (active) 0.16f else 0.07f),
-        shape = RoundedCornerShape(20.dp),
-        modifier = modifier.height(76.dp),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.height(54.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(32.dp)
                     .background(if (active) tint.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.10f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -307,10 +308,10 @@ private fun QueueModeTile(
                     icon,
                     contentDescription = null,
                     tint = if (active) tint else Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,

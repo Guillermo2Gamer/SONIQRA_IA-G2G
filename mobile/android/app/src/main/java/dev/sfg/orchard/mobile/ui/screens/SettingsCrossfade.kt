@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.sfg.orchard.mobile.model.LocalMaxActive
 import dev.sfg.orchard.mobile.model.OrchardSettings
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.playback.smart.npu.NpuSupport
 import dev.sfg.orchard.mobile.ui.components.NpuPrompt
 import kotlin.math.roundToInt
@@ -54,9 +55,9 @@ internal fun CrossfadeRow(settings: OrchardSettings, onSettings: (OrchardSetting
         ToggleRow(
             title = "Crossfade",
             subtitle = if (settings.crossfadeEnabled) {
-                "Tracks overlap for ${settings.crossfadeSeconds}s"
+                tr("Las canciones se cruzan ${settings.crossfadeSeconds} s", "Tracks overlap for ${settings.crossfadeSeconds}s")
             } else {
-                "Blend the end of a track into the next"
+                tr("Mezcla el final de una canción con la siguiente", "Blend the end of a track into the next")
             },
             icon = Icons.Rounded.Waves,
             checked = settings.crossfadeEnabled,
@@ -92,11 +93,11 @@ internal fun CrossfadeRow(settings: OrchardSettings, onSettings: (OrchardSetting
                 }
                 PanelDivider()
                 ToggleRow(
-                    title = "Adaptive mix",
+                    title = tr("Mezcla adaptativa", "Adaptive mix"),
                     subtitle = if (maxActive) {
-                        "Unavailable while audio quality is Máxima"
+                        tr("No disponible con calidad Máxima", "Unavailable while audio quality is Máxima")
                     } else {
-                        "Place the overlap on the beat and end it where the music does"
+                        tr("Pone el cruce en el ritmo y lo termina donde termina la música", "Place the overlap on the beat and end it where the music does")
                     },
                     icon = Icons.Rounded.AutoAwesome,
                     checked = settings.smartCrossfade && !maxActive,
@@ -111,11 +112,11 @@ internal fun CrossfadeRow(settings: OrchardSettings, onSettings: (OrchardSetting
                     Column {
                         PanelDivider()
                         ToggleRow(
-                            title = "NPU Support",
+                            title = tr("Soporte NPU", "NPU Support"),
                             subtitle = when {
-                                npu.compiling -> "Optimizing for your ${npu.device?.vendor?.brand} NPU…"
-                                npu.enabled -> "Adaptive mix runs on your ${npu.device?.vendor?.brand} NPU"
-                                else -> "Run adaptive mix on your ${npu.device?.vendor?.brand} NPU instead of the CPU"
+                                npu.compiling -> tr("Optimizando para tu NPU ${npu.device?.vendor?.brand}…", "Optimizing for your ${npu.device?.vendor?.brand} NPU…")
+                                npu.enabled -> tr("La mezcla adaptativa corre en tu NPU ${npu.device?.vendor?.brand}", "Adaptive mix runs on your ${npu.device?.vendor?.brand} NPU")
+                                else -> tr("Corre la mezcla adaptativa en tu NPU ${npu.device?.vendor?.brand} en vez del CPU", "Run adaptive mix on your ${npu.device?.vendor?.brand} NPU instead of the CPU")
                             },
                             icon = Icons.Rounded.Memory,
                             checked = npu.enabled,

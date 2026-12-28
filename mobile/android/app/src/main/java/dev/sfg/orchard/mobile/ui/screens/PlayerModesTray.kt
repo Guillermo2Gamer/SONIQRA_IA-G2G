@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sfg.orchard.mobile.model.PlaybackTargetState
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.model.RepeatMode
 import dev.sfg.orchard.mobile.ui.glass.GlassTone
 import dev.sfg.orchard.mobile.ui.glass.glassPane
@@ -83,7 +84,7 @@ internal fun PlayerModesTray(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ModeTile(
                 icon = Icons.Rounded.Shuffle,
-                label = "Shuffle",
+                label = tr("Aleatorio", "Shuffle"),
                 active = shuffle,
                 enabled = canControl,
                 onClick = onShuffle,
@@ -92,9 +93,9 @@ internal fun PlayerModesTray(
             ModeTile(
                 icon = if (repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 label = when (repeatMode) {
-                    RepeatMode.OFF -> "Repeat"
-                    RepeatMode.ALL -> "Repeat all"
-                    RepeatMode.ONE -> "Repeat one"
+                    RepeatMode.OFF -> tr("Repetir", "Repeat")
+                    RepeatMode.ALL -> tr("Repetir todo", "Repeat all")
+                    RepeatMode.ONE -> tr("Repetir una", "Repeat one")
                 },
                 active = repeatMode != RepeatMode.OFF,
                 enabled = canControl,
@@ -103,7 +104,7 @@ internal fun PlayerModesTray(
             )
             ModeTile(
                 icon = Icons.Rounded.Bedtime,
-                label = "Sleep",
+                label = tr("Temporizador", "Sleep"),
                 active = sleepTimerActive,
                 enabled = true,
                 onClick = onSleepTimer,
@@ -112,7 +113,7 @@ internal fun PlayerModesTray(
             if (onAutoplayEnabled != null) {
                 ModeTile(
                     icon = Icons.Rounded.AllInclusive,
-                    label = "Reproducción automática",
+                    label = tr("Automática", "Autoplay"),
                     active = autoplayEnabled,
                     enabled = true,
                     onClick = { onAutoplayEnabled(!autoplayEnabled) },
@@ -137,7 +138,7 @@ private fun ModeTile(
     val tint = if (active) DockContent else Color.White
     Column(
         modifier = modifier
-            .height(64.dp)
+            .height(54.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(20.dp))
             .background(if (active) DockHighlight else Color.Transparent)
