@@ -58,7 +58,7 @@ internal fun FoldableHomeHeader(auth: AuthState, onProfile: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (videosActive) LocalAccent.current else Color.White.copy(alpha = 0.10f))
+                        .background(LocalAccent.current)
                         .border(
                             1.dp,
                             if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f),
@@ -78,13 +78,13 @@ internal fun FoldableHomeHeader(auth: AuthState, onProfile: () -> Unit) {
                         Icon(
                             Icons.Rounded.PlayArrow,
                             contentDescription = "Videos de YouTube",
-                            tint = if (videosActive) Color.Black else CanopyColors.Text,
+                            tint = Color.Black,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             if (videosActive) "Música" else "Videos",
-                            color = if (videosActive) Color.Black else CanopyColors.Text,
+                            color = Color.Black,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
                         )
                     }

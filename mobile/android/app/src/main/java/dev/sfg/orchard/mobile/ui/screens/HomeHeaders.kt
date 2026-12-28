@@ -136,7 +136,7 @@ internal fun GlassHomeHeader(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(if (videosActive) LocalAccent.current else Color.White.copy(alpha = 0.10f))
+                .background(LocalAccent.current)
                 .border(1.dp, if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
                 .soniqraFocus(RoundedCornerShape(999.dp))
                 .clickable {
@@ -152,13 +152,13 @@ internal fun GlassHomeHeader(
                 Icon(
                     Icons.Rounded.PlayArrow,
                     contentDescription = "Videos de YouTube",
-                    tint = if (videosActive) Color.Black else CanopyColors.Text,
+                    tint = Color.Black,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     if (videosActive) "Música" else "Videos",
-                    color = if (videosActive) Color.Black else CanopyColors.Text,
+                    color = Color.Black,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
                 )
             }
