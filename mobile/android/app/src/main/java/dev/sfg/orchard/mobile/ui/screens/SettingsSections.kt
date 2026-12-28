@@ -43,18 +43,19 @@ import dev.sfg.orchard.mobile.DISCORD_INVITE_URL
 import dev.sfg.orchard.mobile.MobileUpdateMetadata
 import dev.sfg.orchard.mobile.UpdateState
 import dev.sfg.orchard.mobile.model.OrchardSettings
+import dev.sfg.orchard.mobile.ui.components.tr
 
 @Composable
 internal fun MixingPage(settings: OrchardSettings, onSettings: (OrchardSettings) -> Unit) {
-    SectionLabel("Transitions")
+    SectionLabel(tr("Transiciones", "Transitions"))
     SettingsPanel(index = 1) { CrossfadeRow(settings, onSettings) }
 
-    SectionLabel("Non-music", 2)
+    SectionLabel(tr("Sin música", "Non-music"), 2)
     SettingsPanel(index = 3) {
         NonMusicSkipRow(settings.nonMusicSkip) { onSettings(settings.copy(nonMusicSkip = it)) }
     }
 
-    SectionLabel("AI-generated music", 4)
+    SectionLabel(tr("Música hecha con IA", "AI-generated music"), 4)
     SettingsPanel(index = 5) { SlopSettingsRow(settings, onSettings) }
 }
 

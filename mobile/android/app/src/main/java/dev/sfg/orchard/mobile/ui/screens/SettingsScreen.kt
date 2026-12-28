@@ -151,8 +151,8 @@ fun SettingsScreen(
         // No fill: the app-level cover backdrop shows through the panels.
         Column(Modifier.fillMaxSize()) {
             SettingsHeader(
-                title = connection?.title ?: page.title,
-                blurb = if (connection != null) "" else page.blurb,
+                title = connection?.title ?: page.localizedTitle(),
+                blurb = if (connection != null) "" else page.localizedBlurb(),
                 showBack = page != SettingsPage.Home,
                 chip = connection?.let { statuses[it] },
                 onBack = goBack,
