@@ -69,6 +69,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawWithContent
@@ -230,13 +232,128 @@ fun TabletPlayerBody(
                 val coverMax = minOf(PlayerCoverMax, maxHeight * 0.42f, column)
                 val vertical = minOf(40.dp, maxHeight * 0.06f)
 
+                val landscapePlayer = maxWidth > maxHeight
+                if (panel == PlayerPanel.LYRICS) {
+                    // Lyrics: full blurred cover behind, controls left, lyrics right, no thumbnail.
+                    Box(Modifier.fillMaxSize().blur(48.dp)) {
+                        ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0)
+                    }
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)))
+                }
+                if (landscapePlayer && panel == PlayerPanel.NONE && !staged) {
+                    // Landscape: big cover left, title and controls right.
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = margin, vertical = vertical),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            NowPlayingArtworkCard(
+                                track = track,
+                                incomingTrack = incomingTrack,
+                                outgoingTrack = outgoingTrack,
+                                transitionProgress = activeProgress,
+                                transitionStyle = transition?.style.orEmpty(),
+                                animatedArtworkEnabled = animatedArtworkEnabled,
+                                isPlaying = playback.isPlaying,
+                                onArtworkBounds = onCoverBounds,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                            )
+                        }
+                        Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.Center) {
+                    ShrinkToFit {
+                        Column(Modifier.fillMaxWidth()) {
+                            dev.sfg.orchard.mobile.ui.components.SmartCrossfadeBadge(
+                                visible = activeProgress in 0.001f..0.999f && transition != null,
+                                style = transition?.style.orEmpty(),
+                                incomingTrack = incomingTrack,
+                                progress = activeProgress,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                            TrackInfoRow(
+                                track = track,
+                                liked = liked,
+                                onLiked = onLiked,
+                                onMore = onQueuePanel,
+                                onShare = onShare,
+                                isDownloaded = downloadedTrackIds.contains(track.id),
+                                onDownload = onDownloadTrack?.let { action -> { action(track) } },
+                                onRemoveDownload = onRemoveDownloadTrack?.let { action -> { action(track.id) } },
+                                onAddToPlaylist = onAddToPlaylist?.let { action -> { action(track) } },
+                                onOpenAlbum = track.albumId.takeIf { it.isNotBlank() }
+                                    ?.let { id -> onOpenCollection?.let { open -> { open(id) } } },
+                                onOpenArtist = onOpenArtist,
+                                onWatchVideo = onWatchVideo,
+                                glass = false,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            PlayerControlStack(
+                                playback = playback,
+                                targets = targets,
+                                canControl = canControl,
+                                localControls = localControls,
+                                transition = transition,
+                                mixProgress = mixProgress,
+                                showBitrate = showBitrate,
+                                bitrateKbps = bitrateKbps,
+                                isQobuz = isQobuz,
+                                remoteVolume = remoteVolume,
+                                lyricsActive = panel == PlayerPanel.LYRICS,
+                                queueActive = panel == PlayerPanel.QUEUE,
+                                onRemoteVolumeChange = onRemoteVolumeChange,
+                                onSeek = onSeek,
+                                onToggle = onToggle,
+                                onPrevious = onPrevious,
+                                onNext = onNext,
+                                onShuffle = onShuffle,
+                                onRepeat = onRepeat,
+                                onLyrics = onLyricsPanel,
+                                onDevices = onDevices,
+                                onQueue = onQueuePanel,
+                                sleepTimerActive = sleepTimerRemainingSeconds > 0 || sleepTimerEndOfTrack,
+                                onSleepTimer = onSleepTimer,
+                                bottomBar = {
+                                    CollapseWithChrome(chrome, keepHeight = crease) {
+                                        PlayerBottomDestinations(
+                                            targets = targets,
+                                            upcomingCount = playback.upcoming.size,
+                                            onLyrics = onLyricsPanel,
+                                            lyricsActive = panel == PlayerPanel.LYRICS,
+                                            onDevices = onDevices,
+                                            onQueue = onQueuePanel,
+                                            queueActive = panel == PlayerPanel.QUEUE,
+                                        )
+                                    }
+                                },
+                                transport = {
+                                    // SONIQRA: los 5 controles siempre visibles en horizontal
+                                    run {
+                                        TabletTransportControls(
+                                            isPlaying = playback.isPlaying,
+                                            shuffle = playback.shuffle,
+                                            repeatMode = playback.repeatMode,
+                                            enabled = canControl,
+                                            onToggle = onToggle,
+                                            onPrevious = onPrevious,
+                                            onNext = onNext,
+                                            onShuffle = onShuffle,
+                                            onRepeat = onRepeat,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                        }
+                    }
+                } else
                 Column(
                     modifier = Modifier.offset(x = columnX).width(column).fillMaxHeight().padding(vertical = vertical),
                     verticalArrangement = if (staged) Arrangement.Bottom else Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Cover takes whatever height the controls leave, up to its cap.
-                    if (!staged) Box(
+                    if (!staged && panel != PlayerPanel.LYRICS) Box(
                         modifier = Modifier.weight(1f, fill = false).requiredWidthIn(max = coverMax).aspectRatio(1f),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -253,7 +370,7 @@ fun TabletPlayerBody(
                         )
                     }
 
-                    if (!staged) Spacer(Modifier.height(24.dp))
+                    if (!staged && panel != PlayerPanel.LYRICS) Spacer(Modifier.height(24.dp))
                     ShrinkToFit {
                         Column(Modifier.fillMaxWidth()) {
                             dev.sfg.orchard.mobile.ui.components.SmartCrossfadeBadge(
