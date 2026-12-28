@@ -45,6 +45,9 @@ import dev.sfg.orchard.mobile.ui.screens.HomeActions
 import dev.sfg.orchard.mobile.ui.screens.HomeScreen
 import dev.sfg.orchard.mobile.ui.screens.rememberHomeData
 import dev.sfg.orchard.mobile.ui.screens.LibraryScreen
+import dev.sfg.orchard.mobile.ui.screens.CreateScreen
+import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter
+import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState
 import dev.sfg.orchard.mobile.ui.screens.NativeLoginScreen
 import dev.sfg.orchard.mobile.ui.screens.SettingsScreen
 import dev.sfg.orchard.mobile.ui.screens.SettingsHomeLayout
@@ -187,6 +190,19 @@ internal fun OrchardNavigation(
                     else -> null
                 },
                 onCreateOnlinePlaylist = { title -> viewModel.createPlaylist(title, null) },
+            )
+        }
+        composable(Routes.CREATE) {
+            CreateScreen(
+                onCreatePlaylist = { title -> viewModel.createPlaylist(title, null) },
+                onDjIa = {
+                    SoniqraHomeFilterState.current = SoniqraHomeFilter.DJ_IA
+                    nav.openTopLevel(Routes.HOME)
+                },
+                onVideos = {
+                    SoniqraHomeFilterState.current = SoniqraHomeFilter.VIDEOS
+                    nav.openTopLevel(Routes.HOME)
+                },
             )
         }
         composable(Routes.DOWNLOADS) {

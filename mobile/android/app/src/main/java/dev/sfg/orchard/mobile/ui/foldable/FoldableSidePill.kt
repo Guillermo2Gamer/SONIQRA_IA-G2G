@@ -113,9 +113,8 @@ fun SoniqraSidebar(
         SidebarRow(Icons.Rounded.LibraryMusic, tr("Tu biblioteca", "Your library"), currentRoute == Routes.LIBRARY) {
             onSelect(Routes.LIBRARY)
         }
-        SidebarRow(Icons.Rounded.Add, tr("Crear", "Create"), false) {
-            // Crear vive en Tu biblioteca: ahí está el botón + con Nueva playlist.
-            onSelect(Routes.LIBRARY)
+        SidebarRow(Icons.Rounded.Add, tr("Crear", "Create"), currentRoute == Routes.CREATE) {
+            onSelect(Routes.CREATE)
         }
         SidebarRow(
             Icons.Rounded.AutoAwesome,

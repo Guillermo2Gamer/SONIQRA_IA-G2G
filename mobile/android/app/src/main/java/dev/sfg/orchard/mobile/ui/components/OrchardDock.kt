@@ -132,7 +132,7 @@ fun OrchardDock(
                 Triple(tr("Inicio", "Home"), Icons.Rounded.Home, currentRoute == Routes.HOME) to { onSelect(Routes.HOME) },
                 Triple(tr("Buscar", "Search"), Icons.Rounded.Search, currentRoute == Routes.SEARCH) to onSearch,
                 Triple(tr("Tu biblioteca", "Your library"), Icons.Rounded.LibraryMusic, currentRoute == Routes.LIBRARY) to { onSelect(Routes.LIBRARY) },
-                Triple(tr("Crear", "Create"), Icons.Rounded.Add, false) to { onSelect(Routes.LIBRARY) },
+                Triple(tr("Crear", "Create"), Icons.Rounded.Add, currentRoute == Routes.CREATE) to { onSelect(Routes.CREATE) },
             )
             tabs.forEach { (tab, action) ->
                 val (label, icon, selected) = tab

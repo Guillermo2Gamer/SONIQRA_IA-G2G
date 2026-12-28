@@ -201,10 +201,10 @@ private fun NpuDialog(
         val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? DialogWindowProvider)?.window
         androidx.compose.runtime.SideEffect {
             dialogWindow?.let { w ->
-                w.setDimAmount(0.78f)
+                w.setDimAmount(0.88f)
                 if (android.os.Build.VERSION.SDK_INT >= 31) {
                     w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    w.attributes = w.attributes.apply { blurBehindRadius = 80 }
+                    w.attributes = w.attributes.apply { blurBehindRadius = 120 }
                 }
             }
         }
