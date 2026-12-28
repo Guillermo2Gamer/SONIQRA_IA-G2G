@@ -22,6 +22,7 @@ package dev.sfg.orchard.mobile.app
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -285,7 +286,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                                 onSelect = selectTopLevel,
                                 onSearch = { searchOpen = true },
                                 showSettings = settings.showSettingsTab,
-                                modifier = Modifier.align(Alignment.CenterStart),
+                                modifier = Modifier.align(Alignment.TopStart).fillMaxHeight(),
                             ) {
                                 readout(Modifier.fillMaxWidth()) { devicesOpen = true }
                             }

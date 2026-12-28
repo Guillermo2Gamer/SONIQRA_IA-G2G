@@ -91,7 +91,7 @@ fun SoniqraSidebar(
                 ),
                 RectangleShape,
             )
-            .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 10.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 8.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -102,7 +102,7 @@ fun SoniqraSidebar(
             maxLines = 1,
             softWrap = false,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(start = 12.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
         )
         SidebarRow(Icons.Rounded.Home, tr("Inicio", "Home"), currentRoute == Routes.HOME && filter != dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA) {
             dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current =
@@ -149,7 +149,7 @@ private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, onCl
             .clip(RoundedCornerShape(14.dp))
             .background(background)
             .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

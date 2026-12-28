@@ -16,6 +16,9 @@
     <item name="android:navigationBarColor">@color/orchard_night</item>
     <item name="android:statusBarColor">@color/orchard_night</item>
     <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    <item name="android:windowTranslucentStatus">true</item>
+    <item name="android:windowTranslucentNavigation">true</item>
     <item name="mediaRouteTheme">@style/Theme.Soniqra.MediaRouter</item>
   </style>
   <style name="Theme.Soniqra.MediaRouter" parent="Theme.MediaRouter">
