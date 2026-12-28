@@ -6,7 +6,8 @@ import dev.sfg.orchard.mobile.model.Artist
 import dev.sfg.orchard.mobile.model.BrowseDetail
 import dev.sfg.orchard.mobile.model.CatalogKind
 
-internal fun BrowseDetail.isVariousArtists(): Boolean = artist.trim().equals("Various Artistas", ignoreCase = true)
+internal fun BrowseDetail.isVariousArtists(): Boolean =
+    artist.trim().let { it.equals("Various Artists", ignoreCase = true) || it.equals("Varios artistas", ignoreCase = true) }
 
 internal fun BrowseDetail.albumArtists(): List<Artist> {
     if (kind != CatalogKind.ALBUM) return emptyList()
@@ -17,6 +18,6 @@ internal fun BrowseDetail.albumArtists(): List<Artist> {
     } else {
         artists.ifEmpty { tracks.firstOrNull { it.artistId.isNotBlank() }?.let { listOf(Artist(it.artistId, it.artist)) }.orEmpty() }
     }
-    return candidates.filter { it.id.isNotBlank() && it.name.isNotBlank() && !it.name.trim().equals("Various Artistas", true) }
+    return candidates.filter { it.id.isNotBlank() && it.name.isNotBlank() && !it.name.trim().let { n -> n.equals("Various Artists", true) || n.equals("Varios artistas", true) } }
         .distinctBy(Artist::id)
 }
