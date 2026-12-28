@@ -105,10 +105,7 @@ fun Modifier.riseIn(
         delay((index * OrchardMotion.STAGGER_MS).coerceIn(0L, cap))
         progress.animateTo(
             1f,
-            tween(
-                if (opening) OrchardMotion.RISE_MS else OrchardMotion.SCROLL_RISE_MS,
-                easing = FastOutSlowInEasing,
-            ),
+            spring(dampingRatio = 0.86f, stiffness = if (opening) 210f else 320f),
         )
         played = true
     }

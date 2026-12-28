@@ -61,7 +61,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -121,7 +123,7 @@ internal fun GlassHomeHeader(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = tr("Escuchar ahora", "Listen now"),
+                text = if (SoniqraHomeFilterState.current == SoniqraHomeFilter.VIDEOS) "YouTube" else tr("Escuchar ahora", "Listen now"),
                 fontSize = 30.sp,
                 lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,
@@ -183,10 +185,15 @@ internal fun SoniqraHomeChips() {
         SoniqraHomeFilter.entries.filter { it != SoniqraHomeFilter.VIDEOS }.forEach { filter ->
             val label = filter.label
             val active = selected == filter
+            val chipColor by animateColorAsState(
+                targetValue = if (active) LocalAccent.current else Color.White.copy(alpha = 0.10f),
+                animationSpec = tween(320),
+                label = "ChipColor",
+            )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (active) LocalAccent.current else Color.White.copy(alpha = 0.10f))
+                    .background(chipColor)
                     .border(1.dp, if (active) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
                     .soniqraFocus(RoundedCornerShape(999.dp))
                     .clickable { SoniqraHomeFilterState.current = filter }

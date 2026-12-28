@@ -56,10 +56,16 @@ class HomeActions(
     /** Plays the song over a queue of its radio. */
     val startMix: ((Track) -> Unit)? = null,
     val fetchPodcasts: (suspend () -> List<CatalogItem>)? = null,
-    val fetchVideos: (suspend () -> List<CatalogItem>)? = null,
+    val fetchVideos: (suspend () -> VideoFeed)? = null,
     val searchVideos: (suspend (String) -> VideoSearch)? = null,
     val downloadAudio: ((Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     val downloadVideo: ((Track, Int) -> Unit)? = null,
+)
+
+/** Normal-YouTube feed: the account's subscriptions first, then home suggestions. */
+data class VideoFeed(
+    val subscriptions: List<CatalogItem> = emptyList(),
+    val home: List<CatalogItem> = emptyList(),
 )
 
 data class VideoSearch(
