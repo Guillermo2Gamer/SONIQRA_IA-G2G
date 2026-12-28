@@ -116,6 +116,10 @@ class OrchardGraph(context: Context) {
     )
     val artistImages = ArtistImageRepository(http)
     /** Shared by playback and downloads, so both reuse one URL cache and one player. */
+    /** Normal YouTube (home, subscriptions, search), separate from YouTube Music. */
+    val youtubeNormal by lazy {
+        dev.sfg.orchard.mobile.youtube.YouTubeNormalClient(http) { auth.session() }
+    }
     val streams: YouTubeStreamResolver by lazy {
         YouTubeStreamResolver(youtube, auth, ::audioQuality, { downloads })
     }

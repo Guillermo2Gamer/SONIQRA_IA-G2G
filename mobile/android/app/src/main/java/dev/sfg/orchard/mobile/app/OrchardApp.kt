@@ -46,6 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.layout.boundsInRoot
@@ -276,8 +281,42 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 )
             }
 
-            Box(Modifier.fillMaxSize()) {
+            // Gamepad shortcuts, labelled by the tiny hint bar: LB/RB switch
+            // tabs, Y opens search, X play/pause, B goes back. D-pad + A are
+            // the normal Compose focus/click path.
+            val gamepadKeys = Modifier.onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || chromeHidden) {
+                    false
+                } else {
+                    val tabs = listOf(Routes.HOME, Routes.LIBRARY, Routes.CREATE, Routes.SETTINGS)
+                    when (event.key) {
+                        Key.ButtonL1, Key.ButtonR1 -> {
+                            val step = if (event.key == Key.ButtonR1) 1 else -1
+                            val index = tabs.indexOf(route).coerceAtLeast(0)
+                            selectTopLevel(tabs[(index + step + tabs.size) % tabs.size])
+                            true
+                        }
+                        Key.ButtonY -> { searchOpen = true; true }
+                        Key.ButtonX -> { viewModel.togglePlayback(); true }
+                        Key.ButtonB -> when {
+                            searchOpen -> { searchOpen = false; true }
+                            playerOpen -> { playerOpen = false; true }
+                            devicesOpen -> { devicesOpen = false; true }
+                            else -> navController.popBackStack()
+                        }
+                        else -> false
+                    }
+                }
+            }
+            Box(Modifier.fillMaxSize().then(gamepadKeys)) {
                 if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopStart).zIndex(50f))
+                if (!chromeHidden && !playerOpen) {
+                    dev.sfg.orchard.mobile.ui.components.GamepadHintBar(
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = if (isFoldable) 14.dp else 148.dp, start = if (isFoldable) 248.dp else 0.dp)
+                            .zIndex(45f),
+                    )
+                }
                 if (!chromeHidden) {
                     Box(Modifier.fillMaxSize().then(contentInset)) {
                         if (isFoldable) {
