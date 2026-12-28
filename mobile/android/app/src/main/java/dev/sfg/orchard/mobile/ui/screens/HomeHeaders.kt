@@ -21,6 +21,8 @@ package dev.sfg.orchard.mobile.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -127,6 +130,28 @@ internal fun GlassHomeHeader(
                 modifier = Modifier.riseIn(1, distance = 22f),
             )
         }
+        // Videos / YouTube button beside the profile avatar (not a chip).
+        val videosActive = SoniqraHomeFilterState.current == SoniqraHomeFilter.VIDEOS
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(if (videosActive) LocalAccent.current else Color.White.copy(alpha = 0.10f))
+                .border(1.dp, if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f), CircleShape)
+                .clickable {
+                    SoniqraHomeFilterState.current =
+                        if (videosActive) SoniqraHomeFilter.TODO else SoniqraHomeFilter.VIDEOS
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.PlayArrow,
+                contentDescription = "Videos de YouTube",
+                tint = if (videosActive) Color.Black else CanopyColors.Text,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.width(4.dp))
         HeaderAction(onClick = onProfile, description = "Perfil") {
             ProfileAvatar(avatarUrl, firstName, Modifier.size(36.dp))
         }
@@ -140,10 +165,10 @@ internal fun GlassHomeHeader(
 internal fun SoniqraHomeChips() {
     val selected = SoniqraHomeFilterState.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SoniqraHomeFilter.entries.forEach { filter ->
+        SoniqraHomeFilter.entries.filter { it != SoniqraHomeFilter.VIDEOS }.forEach { filter ->
             val label = filter.label
             val active = selected == filter
             Box(
@@ -152,13 +177,14 @@ internal fun SoniqraHomeChips() {
                     .background(if (active) LocalAccent.current else Color.White.copy(alpha = 0.10f))
                     .border(1.dp, if (active) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
                     .clickable { SoniqraHomeFilterState.current = filter }
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                    .padding(horizontal = 13.dp, vertical = 8.dp),
             ) {
                 Text(
                     label,
                     color = if (active) Color.Black else CanopyColors.Text,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
+                    maxLines = 1,
                 )
             }
         }
