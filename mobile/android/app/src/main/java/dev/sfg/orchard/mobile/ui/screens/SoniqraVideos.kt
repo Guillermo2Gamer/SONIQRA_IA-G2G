@@ -308,11 +308,11 @@ private fun VideoCard(
         )
         Box(
             Modifier.padding(top = 6.dp).clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.10f))
+                .background(LocalAccent.current)
                 .soniqraFocus(RoundedCornerShape(999.dp))
                 .clickable(onClick = onDownload)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        ) { Text("⬇ Descargar", color = CanopyColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) { Text("⬇ Descargar", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
     }
 }
 
