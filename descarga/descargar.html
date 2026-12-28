@@ -30,8 +30,8 @@ button{width:100%;margin-top:20px;border:0;border-radius:18px;padding:17px 20px;
 </main>
 <script>
 const BASE='https://raw.githubusercontent.com/Guillermo2Gamer/SONIQRA_IA-G2G/main/descarga/';
-const SHA='d514d983fe841ab46fe93e38990277ceda9613a1ff0d324763aa3f62b01a8a6d';
-const PARTS=Array.from({length:64},(_,i)=>'SONIQRA-IA-fija-d514d983.apk.b64.'+String(i+1).padStart(2,'0'));
+const SHA='ebc035078c0b2870935c8ac6081dcf0fa838a01e97aa480bf0f3734a0aab5614';
+const PARTS=Array.from({length:64},(_,i)=>'SONIQRA-IA-fija-ebc03507.apk.b64.'+String(i+1).padStart(2,'0'));
 const $=id=>document.getElementById(id);
 function setProgress(pct,msg){$('fill').style.width=Math.max(0,Math.min(100,pct))+'%';if(msg)$('status').textContent=msg}
 function b64ToBytes(text){const bin=atob(text.replace(/\s+/g,''));const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes}
