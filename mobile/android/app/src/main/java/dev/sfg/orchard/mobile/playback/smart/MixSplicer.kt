@@ -118,7 +118,13 @@ class MixSplicer : BaseAudioProcessor() {
         val out = outgoing
         val into = incoming
         val currentFade = fade
-        if (inputChannels == 2 && out == null && into == null && currentFade == null) {
+        if (inputChannels == 2 && into == null && currentFade == null &&
+            (out == null || (out.rate == rate && renderIndex < 0 &&
+                position + frames <= out.startFrame + SWITCH_LEAD))
+        ) {
+            // Before the switch the song passes through untouched: no per-buffer allocation
+            // or copy on the audio thread, only the alignment tail is remembered.
+            if (out != null) rememberTail(inputBuffer, frames)
             position += frames
             val output = replaceOutputBuffer(inputBuffer.remaining())
             output.put(inputBuffer)
@@ -257,6 +263,16 @@ class MixSplicer : BaseAudioProcessor() {
         return output
     }
 
+    /** Remembers the last frames of a pass-through buffer for cut matching, without copying it. */
+    private fun rememberTail(inputBuffer: ByteBuffer, frames: Int) {
+        val keep = min(frames, ALIGN_WINDOW)
+        val shorts = inputBuffer.duplicate().order(ByteOrder.nativeOrder()).asShortBuffer()
+        val tail = ShortArray(keep * 2)
+        shorts.position((frames - keep) * 2)
+        shorts.get(tail)
+        remember(tail, 0, keep)
+    }
+
     private fun remember(source: ShortArray, from: Int, count: Int) {
         val keep = min(count, ALIGN_WINDOW)
         val drop = min(recentFill, ALIGN_WINDOW - keep)
@@ -288,13 +304,22 @@ class MixSplicer : BaseAudioProcessor() {
             return if (energy > 0) dot / sqrt(needleEnergy * energy) else -1.0
         }
         // Below 0.5 the "match" is two unrelated passages agreeing by accident.
+        // Coarse-to-fine: the full scan is ~12M multiplies on the audio thread in one buffer,
+        // enough to glitch the splice. Scan every 8 frames first, then refine around the best.
         var best = nominal
         var bestScore = max(0.5, score(nominal))
-        for (distance in 1..ALIGN_SEARCH) {
+        var distance = 8
+        while (distance <= ALIGN_SEARCH) {
             for (end in intArrayOf(nominal - distance, nominal + distance)) {
                 val value = score(end)
                 if (value > bestScore + 1e-9) { best = end; bestScore = value }
             }
+            distance += 8
+        }
+        for (end in (best - 8)..(best + 8)) {
+            if (end == best) continue
+            val value = score(end)
+            if (value > bestScore + 1e-9) { best = end; bestScore = value }
         }
         return best
     }

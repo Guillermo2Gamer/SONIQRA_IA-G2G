@@ -72,6 +72,8 @@ data class OrchardSettings(
     val youtubeLanguage: String = "system",
     /** SONIQRA interface language: "es" (default) or "en", chosen by the user. */
     val appLanguage: String = "es",
+    /** Whole-app size/zoom chosen by the user; 1 = normal. */
+    val appZoom: Float = 1f,
     val sendAppleMusicHistory: Boolean = true,
     /** Save motion covers alongside newly downloaded songs for offline playback. */
     val downloadAnimatedArtwork: Boolean = false,

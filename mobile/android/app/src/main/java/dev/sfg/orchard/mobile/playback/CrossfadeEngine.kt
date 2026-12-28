@@ -289,12 +289,16 @@ class CrossfadeEngine(
         val outgoingSplicer = splicerFor(player) ?: return
         val incoming = standby ?: return
         val incomingSplicer = splicerFor(incoming) ?: return
-        if (outgoingSplicer.outgoing == null) {
-            outgoingSplicer.outgoing = MixSplicer.Outgoing(mix.pcm, (mix.outgoingStart * mix.rate).toLong(), mix.rate)
-        }
         // The incoming player starts muted a little before the render, so its startup is inaudible.
         val incomingStart = (mix.incomingCue - INCOMING_LEAD_SECONDS).coerceAtLeast(0.0)
         if (mix.outgoingStart - position > STAGE_LEAD_SECONDS) return
+        // Arm the outgoing splicer only inside the stage window. Arming it as soon as the plan
+        // was ready (up to two minutes early) forced every audio buffer through the splice
+        // copy path for the rest of the song, which stuttered playback with adaptive mix on.
+        // Five seconds is still far more than the alignment window the cut matching needs.
+        if (outgoingSplicer.outgoing == null) {
+            outgoingSplicer.outgoing = MixSplicer.Outgoing(mix.pcm, (mix.outgoingStart * mix.rate).toLong(), mix.rate)
+        }
         val queue = (0 until player.mediaItemCount).map(player::getMediaItemAt)
         incoming.pause()
         incoming.volume = 1f
