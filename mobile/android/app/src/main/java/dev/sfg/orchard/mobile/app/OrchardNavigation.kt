@@ -153,6 +153,7 @@ internal fun OrchardNavigation(
                         playCollection = { id, title -> viewModel.playCollection(id, title) },
                         startMix = viewModel::startMix,
                         fetchPodcasts = viewModel::podcastSuggestions,
+                        fetchVideos = viewModel::videoSuggestions,
                     ),
                 )
             )

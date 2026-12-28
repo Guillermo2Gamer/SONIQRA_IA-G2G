@@ -312,6 +312,13 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
     suspend fun fetchHomeSectionItems(browseId: String, params: String = "") = homeFeed.sectionItems(browseId, params)
 
     /** Real podcast suggestions from catalog search, for the Podcasts chip. */
+    /** YouTube video suggestions for the Videos mode (Koda-style switch, SONIQRA UI). */
+    suspend fun videoSuggestions(): List<CatalogItem> = runCatching {
+        val r = graph.catalogRouter.search("official music video")
+        (r.videos.map { CatalogItem.Song(it) } + r.tracks.map { CatalogItem.Song(it) })
+            .distinctBy { it.stableId }.take(20)
+    }.getOrDefault(emptyList())
+
     suspend fun podcastSuggestions(): List<CatalogItem> = runCatching {
         val r = graph.catalogRouter.search("podcast")
         (r.playlists.map { CatalogItem.Collection(it) } +

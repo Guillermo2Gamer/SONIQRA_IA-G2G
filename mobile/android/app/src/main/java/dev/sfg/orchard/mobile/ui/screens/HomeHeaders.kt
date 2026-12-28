@@ -242,7 +242,7 @@ internal fun HomeSectionHeader(
 
 /** Home filter chips; shared so the horizontal sidebar DJ IA entry lands on the same view. */
 internal enum class SoniqraHomeFilter(val label: String) {
-    TODO("Todo"), MUSICA("Música"), PODCASTS("Podcasts"), DJ_IA("DJ IA")
+    TODO("Todo"), MUSICA("Música"), PODCASTS("Podcasts"), VIDEOS("Videos"), DJ_IA("DJ IA")
 }
 
 internal object SoniqraHomeFilterState {
@@ -263,5 +263,6 @@ internal fun itemMatchesHomeFilter(
     SoniqraHomeFilter.TODO -> true
     SoniqraHomeFilter.MUSICA -> !isPodcastItem(item, sectionTitle)
     SoniqraHomeFilter.PODCASTS -> isPodcastItem(item, sectionTitle)
+    SoniqraHomeFilter.VIDEOS -> false
     SoniqraHomeFilter.DJ_IA -> false
 }

@@ -82,9 +82,13 @@ fun HomeScreen(data: HomeData) {
     val downloadedTracks = data.downloadedTracks
     val homeFilter = SoniqraHomeFilterState.current
     var podcastSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    var videoSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
     LaunchedEffect(homeFilter) {
         if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isEmpty()) {
             podcastSuggestions = actions.fetchPodcasts?.invoke().orEmpty()
+        }
+        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoSuggestions.isEmpty()) {
+            videoSuggestions = actions.fetchVideos?.invoke().orEmpty()
         }
     }
 
@@ -204,6 +208,23 @@ fun HomeScreen(data: HomeData) {
                     subtitle = "Sugerencias reales", card = collectionCard,
                 )
             }
+            if (homeFilter == SoniqraHomeFilter.VIDEOS) {
+                item {
+                    MessagePanel(
+                        "Videos de YouTube",
+                        "Modo video estilo SONIQRA. Toca Videos otra vez o Todo para volver a YouTube Music.",
+                        "YouTube Music",
+                        { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
+                    )
+                }
+                if (videoSuggestions.isNotEmpty()) {
+                    homeRail(
+                        "Videos para ti", videoSuggestions, "vid",
+                        data.seeAll("Videos para ti", videoSuggestions),
+                        subtitle = "YouTube", card = collectionCard,
+                    )
+                }
+            }
             if (homeFilter == SoniqraHomeFilter.DJ_IA) {
                 val djTracks = data.quickPicks.ifEmpty { data.topSongs }
                 item {
@@ -241,7 +262,7 @@ fun HomeScreen(data: HomeData) {
 
             data.layout.forEach { config ->
                 if (!config.enabled) return@forEach
-                if (homeFilter == SoniqraHomeFilter.DJ_IA) return@forEach
+                if (homeFilter == SoniqraHomeFilter.DJ_IA || homeFilter == SoniqraHomeFilter.VIDEOS) return@forEach
                 if (homeFilter == SoniqraHomeFilter.PODCASTS &&
                     config.section != BuiltInHomeSection.YOUR_PLAYLISTS &&
                     config.section != BuiltInHomeSection.RECOMMENDATIONS
