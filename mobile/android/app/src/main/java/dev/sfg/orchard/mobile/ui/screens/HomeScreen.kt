@@ -217,6 +217,9 @@ fun HomeScreen(data: HomeData) {
                         items = videoSuggestions,
                         loading = videosLoading,
                         onBackToMusic = { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
+                        onSearch = actions.searchVideos,
+                        onDownloadAudio = actions.downloadAudio,
+                        onDownloadVideo = actions.downloadVideo,
                     )
                 }
             }

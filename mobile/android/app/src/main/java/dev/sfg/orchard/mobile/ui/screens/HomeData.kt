@@ -57,6 +57,14 @@ class HomeActions(
     val startMix: ((Track) -> Unit)? = null,
     val fetchPodcasts: (suspend () -> List<CatalogItem>)? = null,
     val fetchVideos: (suspend () -> List<CatalogItem>)? = null,
+    val searchVideos: (suspend (String) -> VideoSearch)? = null,
+    val downloadAudio: ((Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
+    val downloadVideo: ((Track, Int) -> Unit)? = null,
+)
+
+data class VideoSearch(
+    val channels: List<CatalogItem> = emptyList(),
+    val videos: List<CatalogItem> = emptyList(),
 )
 
 data class HomeSectionSheetState(

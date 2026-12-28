@@ -135,23 +135,33 @@ internal fun GlassHomeHeader(
         val videosActive = SoniqraHomeFilterState.current == SoniqraHomeFilter.VIDEOS
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(999.dp))
                 .background(if (videosActive) LocalAccent.current else Color.White.copy(alpha = 0.10f))
-                .border(1.dp, if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f), CircleShape)
-                .soniqraFocus(CircleShape)
+                .border(1.dp, if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                .soniqraFocus(RoundedCornerShape(999.dp))
                 .clickable {
                     SoniqraHomeFilterState.current =
                         if (videosActive) SoniqraHomeFilter.TODO else SoniqraHomeFilter.VIDEOS
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Rounded.PlayArrow,
-                contentDescription = "Videos de YouTube",
-                tint = if (videosActive) Color.Black else CanopyColors.Text,
-                modifier = Modifier.size(22.dp),
-            )
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.PlayArrow,
+                    contentDescription = "Videos de YouTube",
+                    tint = if (videosActive) Color.Black else CanopyColors.Text,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    if (videosActive) "Música" else "Videos",
+                    color = if (videosActive) Color.Black else CanopyColors.Text,
+                    fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
+                )
+            }
         }
         Spacer(Modifier.width(4.dp))
         HeaderAction(onClick = onProfile, description = "Perfil") {

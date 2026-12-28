@@ -157,6 +157,9 @@ internal fun OrchardNavigation(
                         startMix = viewModel::startMix,
                         fetchPodcasts = viewModel::podcastSuggestions,
                         fetchVideos = viewModel::videoSuggestions,
+                        searchVideos = viewModel::searchVideos,
+                        downloadAudio = viewModel::downloadAudioQuality,
+                        downloadVideo = viewModel::downloadVideoFile,
                     ),
                 )
             )

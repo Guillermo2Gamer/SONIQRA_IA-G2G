@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -56,27 +57,37 @@ internal fun FoldableHomeHeader(auth: AuthState, onProfile: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(999.dp))
                         .background(if (videosActive) LocalAccent.current else Color.White.copy(alpha = 0.10f))
                         .border(
                             1.dp,
                             if (videosActive) Color.Transparent else Color.White.copy(alpha = 0.30f),
-                            CircleShape,
+                            RoundedCornerShape(999.dp),
                         )
-                        .soniqraFocus(CircleShape)
+                        .soniqraFocus(RoundedCornerShape(999.dp))
                         .clickable {
                             SoniqraHomeFilterState.current =
                                 if (videosActive) SoniqraHomeFilter.TODO else SoniqraHomeFilter.VIDEOS
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        Icons.Rounded.PlayArrow,
-                        contentDescription = "Videos de YouTube",
-                        tint = if (videosActive) Color.Black else CanopyColors.Text,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = "Videos de YouTube",
+                            tint = if (videosActive) Color.Black else CanopyColors.Text,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (videosActive) "Música" else "Videos",
+                            color = if (videosActive) Color.Black else CanopyColors.Text,
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
+                        )
+                    }
                 }
                 Spacer(Modifier.width(10.dp))
                 ProfileAvatar(

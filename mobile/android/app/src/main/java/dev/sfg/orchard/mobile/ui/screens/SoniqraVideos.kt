@@ -31,6 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextFieldDefaults
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,9 +62,29 @@ internal fun SoniqraVideosSpace(
     items: List<CatalogItem>,
     loading: Boolean,
     onBackToMusic: () -> Unit,
+    onSearch: (suspend (String) -> VideoSearch)? = null,
+    onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
+    onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)? = null,
 ) {
-    val videos = items.filterIsInstance<CatalogItem.Song>()
+    var query by remember { mutableStateOf("") }
+    var searching by remember { mutableStateOf(false) }
+    var channels by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    var searched by remember { mutableStateOf<List<CatalogItem>?>(null) }
+    val scope = rememberCoroutineScope()
+    fun runSearch(q: String) {
+        val search = onSearch ?: return
+        if (q.isBlank()) return
+        searching = true
+        scope.launch {
+            val result = runCatching { search(q) }.getOrDefault(VideoSearch())
+            channels = result.channels
+            searched = result.videos
+            searching = false
+        }
+    }
+    val videos = (searched ?: items).filterIsInstance<CatalogItem.Song>()
     var playingId by remember { mutableStateOf<String?>(null) }
+    var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
     val playing = videos.firstOrNull { videoEmbedId(it) == playingId }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -85,8 +111,54 @@ internal fun SoniqraVideosSpace(
             "Videos, no solo audio. Toca uno y se reproduce aquí.",
             color = CanopyColors.MutedStrong,
             fontSize = 13.sp,
-            modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Buscar canales o videos", color = CanopyColors.MutedStrong) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(999.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+                    focusedTextColor = CanopyColors.Text,
+                    unfocusedTextColor = CanopyColors.Text,
+                    focusedIndicatorColor = LocalAccent.current,
+                    unfocusedIndicatorColor = Color.White.copy(alpha = 0.25f),
+                ),
+            )
+            Box(
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(LocalAccent.current)
+                    .soniqraFocus(RoundedCornerShape(999.dp))
+                    .clickable { runSearch(query) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) { Text(if (searching) "…" else "Buscar", color = Color.Black, fontWeight = FontWeight.Bold) }
+        }
+        if (channels.isNotEmpty()) {
+            Text("Canales", color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                channels.filterIsInstance<CatalogItem.Performer>().forEach { channel ->
+                    Column(
+                        Modifier.size(width = 76.dp, height = 104.dp)
+                            .soniqraFocus(RoundedCornerShape(14.dp))
+                            .clickable { query = channel.title; runSearch(channel.title) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        ArtworkTile(channel.artworkUrl, channel.title, Modifier.size(56.dp).clip(CircleShape), 999)
+                        Text(channel.title, color = CanopyColors.Text, fontSize = 12.sp, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
 
         if (playing != null) {
             YouTubeEmbedPlayer(videoEmbedId(playing))
@@ -107,8 +179,43 @@ internal fun SoniqraVideosSpace(
             )
         }
 
+        downloadFor?.let { target ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF17171C)).padding(16.dp),
+            ) {
+                Text("Descargar: ${target.title}", color = CanopyColors.Text, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                listOf(
+                    "Audio · calidad normal" to { onDownloadAudio?.invoke(target.track, dev.sfg.orchard.mobile.model.AudioQuality.NORMAL) },
+                    "Audio · calidad alta" to { onDownloadAudio?.invoke(target.track, dev.sfg.orchard.mobile.model.AudioQuality.HIGH) },
+                    "Video · 360p" to { onDownloadVideo?.invoke(target.track, 360) },
+                    "Video · 720p" to { onDownloadVideo?.invoke(target.track, 720) },
+                    "Video · 1080p" to { onDownloadVideo?.invoke(target.track, 1080) },
+                ).forEach { (label, action) ->
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .soniqraFocus(RoundedCornerShape(12.dp))
+                            .clickable { action(); downloadFor = null }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) { Text(label, color = CanopyColors.Text, fontWeight = FontWeight.SemiBold) }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .soniqraFocus(RoundedCornerShape(12.dp))
+                        .clickable { downloadFor = null }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Cancelar", color = CanopyColors.MutedStrong, fontWeight = FontWeight.Bold) }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
         when {
-            loading && videos.isEmpty() -> Text(
+            (loading || searching) && videos.isEmpty() -> Text(
                 "Cargando videos…",
                 color = CanopyColors.MutedStrong,
                 fontSize = 14.sp,
@@ -130,6 +237,7 @@ internal fun SoniqraVideosSpace(
                                     item = item,
                                     selected = videoEmbedId(item) == playingId,
                                     modifier = Modifier.weight(1f),
+                                    onDownload = { downloadFor = item },
                                 ) { playingId = videoEmbedId(item) }
                             }
                             repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
@@ -150,6 +258,7 @@ private fun VideoCard(
     item: CatalogItem.Song,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    onDownload: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     Column(
@@ -197,6 +306,13 @@ private fun VideoCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        Box(
+            Modifier.padding(top = 6.dp).clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.10f))
+                .soniqraFocus(RoundedCornerShape(999.dp))
+                .clickable(onClick = onDownload)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) { Text("⬇ Descargar", color = CanopyColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

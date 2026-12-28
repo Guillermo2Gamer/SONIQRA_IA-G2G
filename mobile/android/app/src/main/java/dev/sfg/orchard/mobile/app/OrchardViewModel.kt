@@ -328,6 +328,58 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
             .take(24).map { CatalogItem.Song(it) }
     }
 
+    suspend fun searchVideos(query: String): dev.sfg.orchard.mobile.ui.screens.VideoSearch {
+        val q = query.trim()
+        if (q.isBlank()) return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
+        val r = runCatching { graph.catalogRouter.search(q) }.getOrNull()
+            ?: return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
+        val videos = (r.videos + r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() })
+            .ifEmpty { r.tracks }
+            .distinctBy { it.musicVideoId.ifBlank { it.id } }.take(24)
+            .map { CatalogItem.Song(it) }
+        return dev.sfg.orchard.mobile.ui.screens.VideoSearch(
+            channels = r.artists.distinctBy { it.id }.take(10).map { CatalogItem.Performer(it) },
+            videos = videos,
+        )
+    }
+
+    fun downloadAudioQuality(track: Track, quality: AudioQuality) {
+        updateSettings(settings.value.copy(audioQuality = quality, cellularAudioQuality = quality))
+        downloadTrack(track)
+        showWarning("Descargando audio en calidad ${if (quality == AudioQuality.HIGH) "alta" else "normal"}: ${track.title}")
+    }
+
+    /** Downloads the picture (and its separate soundtrack) at up to [maxHeight] lines. */
+    fun downloadVideoFile(track: Track, maxHeight: Int) {
+        val videoId = track.musicVideoId.ifBlank { track.id }
+        showWarning("Descargando video ${maxHeight}p: ${track.title}")
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val streams = graph.streams.resolveVideo(videoId, maxHeight)
+                val dir = java.io.File(
+                    getApplication<android.app.Application>()
+                        .getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "SONIQRA",
+                ).apply { mkdirs() }
+                val base = track.title.ifBlank { videoId }
+                    .replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { videoId }
+                fun save(stream: dev.sfg.orchard.mobile.playback.ResolvedStream, suffix: String) {
+                    val conn = java.net.URL(stream.url).openConnection() as java.net.HttpURLConnection
+                    stream.requestHeaders.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+                    conn.inputStream.use { input ->
+                        java.io.File(dir, "$base-${streams.height}p$suffix").outputStream().use { input.copyTo(it) }
+                    }
+                }
+                save(streams.picture, ".mp4")
+                save(streams.sound, "-audio.m4a")
+                streams.height
+            }.onSuccess { height ->
+                showWarning("Video descargado en ${height}p (con su audio aparte) en Movies/SONIQRA")
+            }.onFailure {
+                showWarning("No se pudo descargar el video. Inténtalo otra vez.")
+            }
+        }
+    }
+
     suspend fun podcastSuggestions(): List<CatalogItem> = runCatching {
         val r = graph.catalogRouter.search("podcast")
         (r.playlists.map { CatalogItem.Collection(it) } +
