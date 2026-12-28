@@ -28,13 +28,15 @@ import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.sfg.orchard.mobile.ui.components.tr
 
 /** Pages under the settings hub. Home has no title bar blurb. */
 internal enum class SettingsPage(val title: String, val blurb: String, val icon: ImageVector?) {
     Home("Ajustes", "", null),
     Playback("Playback", "Quality, sound, queue and casting.", Icons.Rounded.GraphicEq),
-    Mixing("Mixing & skipping", "Crossfade, talking intros and AI-generated songs.", Icons.Rounded.Waves),
+    Mixing("Mezcla y saltos", "Crossfade, intros habladas y canciones hechas con IA.", Icons.Rounded.Waves),
     Appearance("Apariencia", "Colores, fondo, Inicio y el reproductor.", Icons.Rounded.Palette),
     Artwork("Artwork", "Animated covers, quality and sources.", Icons.Rounded.Image),
     Lyrics("Lyrics", "Motion, providers and translation.", Icons.Rounded.Lyrics),
@@ -89,8 +91,9 @@ private val entries = listOf(
     SettingsEntry("Novedades", "What changed in this version", SettingsPage.About, "changelog"),
     SettingsEntry("Comunidad", "Ayuda y novedades de SONIQRA IA", SettingsPage.About, "discord server chat help"),
     SettingsEntry("Canal beta", "Get beta builds from GitHub", SettingsPage.About),
-    SettingsEntry("Skip non-music parts", "Talking intros, skits and applause", SettingsPage.Mixing, "sponsorblock intro skit"),
-    SettingsEntry("AI-generated music", "Label or skip AI songs", SettingsPage.Mixing, "slop ai"),
+    SettingsEntry("Idioma / Language", "Español o English", SettingsPage.Appearance, "idioma language español english"),
+    SettingsEntry("Partes sin música", "Intros habladas, sketches y aplausos", SettingsPage.Mixing, "sponsorblock intro skit skip non-music"),
+    SettingsEntry("Música hecha con IA", "Marcar o saltar canciones de IA", SettingsPage.Mixing, "slop ai generated"),
     SettingsEntry("Descargas on SD card", "Store downloads on removable storage", SettingsPage.Storage, "sd card offline"),
     SettingsEntry("Apple Music", "Connect your Apple Music subscription", SettingsPage.Connections, "apple musickit account sign in"),
 )
@@ -103,4 +106,30 @@ internal fun searchSettings(query: String): List<SettingsEntry> {
         val haystack = "${entry.title} ${entry.subtitle} ${entry.keywords}".lowercase()
         words.all { it in haystack }
     }
+}
+
+/** Page title in the language the user picked (Español / English). */
+@Composable
+internal fun SettingsPage.localizedTitle(): String = when (this) {
+    SettingsPage.Home -> tr("Ajustes", "Settings")
+    SettingsPage.Playback -> tr("Reproducción", "Playback")
+    SettingsPage.Mixing -> tr("Mezcla y saltos", "Mixing & skipping")
+    SettingsPage.Appearance -> tr("Apariencia", "Appearance")
+    SettingsPage.Artwork -> tr("Portadas", "Artwork")
+    SettingsPage.Lyrics -> tr("Letras", "Lyrics")
+    SettingsPage.Connections -> tr("Conexiones", "Connections")
+    SettingsPage.Storage -> tr("Almacenamiento", "Storage")
+    SettingsPage.About -> tr("Acerca de", "About")
+}
+
+@Composable
+internal fun SettingsPage.localizedBlurb(): String = when (this) {
+    SettingsPage.Mixing -> tr(
+        "Crossfade, intros habladas y canciones hechas con IA.",
+        "Crossfade, talking intros and AI-generated songs.",
+    )
+    SettingsPage.Appearance -> tr("Colores, fondo, Inicio y el reproductor.", "Colours, background, Home and the player.")
+    SettingsPage.Connections -> tr("Conecta SONIQRA IA con otras apps.", "Connect SONIQRA IA with other apps.")
+    SettingsPage.About -> tr("Versión y actualizaciones.", "Version and updates.")
+    else -> blurb
 }

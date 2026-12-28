@@ -74,6 +74,7 @@ import dev.sfg.orchard.mobile.model.OrchardSettings
 import dev.sfg.orchard.mobile.model.LocalQobuzLinked
 import dev.sfg.orchard.mobile.model.visibleAudioQuality
 import dev.sfg.orchard.mobile.model.YOUTUBE_SOURCE
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 
 /** Live values the category rows summarise. Built once by the screen so the hub stays dumb. */
@@ -85,7 +86,7 @@ internal data class SettingsSummaries(
 
 @Composable
 private fun PageRow(page: SettingsPage, subtitle: String, onOpen: (SettingsPage) -> Unit, value: String? = null) {
-    ActionRow(title = page.title, subtitle = subtitle, icon = page.icon, value = value, onClick = { onOpen(page) })
+    ActionRow(title = page.localizedTitle(), subtitle = subtitle, icon = page.icon, value = value, onClick = { onOpen(page) })
 }
 
 /** Top level of settings: search, account, music service and grouped page rows. */
@@ -128,7 +129,7 @@ internal fun SettingsHub(
     SettingsPanel(index = 5) {
         PageRow(SettingsPage.Playback, "$quality quality · Equalizer ${if (settings.equalizerConfig.enabled) "on" else "off"}", onOpen)
         PanelDivider()
-        PageRow(SettingsPage.Mixing, if (settings.crossfadeEnabled) "Crossfade on" else "Crossfade off", onOpen)
+        PageRow(SettingsPage.Mixing, if (settings.crossfadeEnabled) tr("Crossfade activado", "Crossfade on") else tr("Crossfade desactivado", "Crossfade off"), onOpen)
     }
 
     SectionLabel("Apariencia", 6)
@@ -140,8 +141,20 @@ internal fun SettingsHub(
         PageRow(SettingsPage.Lyrics, SettingsPage.Lyrics.blurb, onOpen)
     }
 
-    SectionLabel("App", 8)
+    SectionLabel(tr("Idioma", "Language"), 8)
     SettingsPanel(index = 9) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RowSubtitle(tr("Idioma de SONIQRA IA. Se guarda en tu teléfono.", "SONIQRA IA language. Saved on your phone."))
+            SettingsSegmented(
+                options = listOf("es" to "Español", "en" to "English"),
+                selected = settings.appLanguage,
+                onSelect = { onSettings(settings.copy(appLanguage = it)) },
+            )
+        }
+    }
+
+    SectionLabel("App", 10)
+    SettingsPanel(index = 11) {
         PageRow(
             SettingsPage.Connections,
             "Last.fm, Qobuz, Discord and more",
@@ -155,7 +168,7 @@ internal fun SettingsHub(
     }
 
     Column(Modifier.padding(top = 16.dp)) {
-        SettingsPanel(index = 10) {
+        SettingsPanel(index = 12) {
             val support = dev.sfg.orchard.mobile.ui.support.LocalSupportUi.current
             if (support != null) {
                 val unread = support.service.state.collectAsStateWithLifecycle().value.unread

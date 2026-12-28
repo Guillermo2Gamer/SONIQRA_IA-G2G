@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
+import dev.sfg.orchard.mobile.ui.components.tr
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -342,22 +343,22 @@ internal fun NonMusicSkipRow(value: NonMusicSkipMode, onChange: (NonMusicSkipMod
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             RowIcon(Icons.Rounded.SkipNext)
             Column {
-                RowTitle("Non-music parts")
+                RowTitle(tr("Partes sin música", "Non-music parts"))
                 RowSubtitle(
                     when (value) {
-                        NonMusicSkipMode.OFF -> "Canciones play through, talking and all"
-                        NonMusicSkipMode.BUTTON -> "Show a Skip button over talking intros, skits and applause"
-                        NonMusicSkipMode.AUTO -> "Skip talking intros, skits and applause automatically"
-                    } + ". Sections come from SponsorBlock volunteers; lyrics stay in sync because skipping just seeks.",
+                        NonMusicSkipMode.OFF -> tr("Las canciones suenan completas, con todo y plática", "Songs play through, talking and all")
+                        NonMusicSkipMode.BUTTON -> tr("Muestra un botón Saltar sobre intros habladas, sketches y aplausos", "Show a Skip button over talking intros, skits and applause")
+                        NonMusicSkipMode.AUTO -> tr("Salta intros habladas, sketches y aplausos automáticamente", "Skip talking intros, skits and applause automatically")
+                    } + tr(". Las secciones vienen de voluntarios de SponsorBlock; la letra sigue en tiempo porque solo se adelanta.", ". Sections come from SponsorBlock volunteers; lyrics stay in sync because skipping just seeks."),
                 )
             }
         }
         Spacer(Modifier.height(10.dp))
         SettingsSegmented(
             options = listOf(
-                NonMusicSkipMode.OFF to "Off",
-                NonMusicSkipMode.BUTTON to "Button",
-                NonMusicSkipMode.AUTO to "Auto skip",
+                NonMusicSkipMode.OFF to tr("No", "Off"),
+                NonMusicSkipMode.BUTTON to tr("Botón", "Button"),
+                NonMusicSkipMode.AUTO to tr("Automático", "Auto skip"),
             ),
             selected = value,
             onSelect = onChange,
