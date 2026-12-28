@@ -120,12 +120,12 @@ internal fun PanelDivider() {
 
 /** Bare row icon in a fixed box so the left edge lines up; [fill] tints a highlighted row. */
 @Composable
-internal fun RowIcon(icon: ImageVector, tint: Color = SettingsStyle.TileIcon, fill: Color = Color.Transparent) {
+internal fun RowIcon(icon: ImageVector, tint: Color? = null, fill: Color = Color.Transparent) {
     Box(
         modifier = Modifier.size(24.dp).background(fill, RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = tint ?: LocalAccent.current, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -157,7 +157,7 @@ internal fun SettingsRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     titleColor: Color = SettingsStyle.Title,
-    iconTint: Color = SettingsStyle.TileIcon,
+    iconTint: Color? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -270,7 +270,7 @@ internal fun <T> SettingsSegmented(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
-                    color = if (isSelected) Color.White else SettingsStyle.SegmentIdle,
+                    color = if (isSelected) Color.Black else SettingsStyle.SegmentIdle,
                 )
             }
         }

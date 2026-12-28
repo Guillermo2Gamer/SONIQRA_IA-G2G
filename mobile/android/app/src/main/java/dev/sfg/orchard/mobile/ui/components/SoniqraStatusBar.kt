@@ -10,6 +10,8 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.BatteryManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,20 +109,21 @@ fun SoniqraStatusBar(modifier: Modifier = Modifier) {
 
     // Everything clustered at the left in one readable pill, a touch higher,
     // so it never covers the profile avatar or the SONIQRA logo on the right.
-    Box(modifier.fillMaxWidth().padding(start = 10.dp, top = 3.dp)) {
+    Box(modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp)) {
         Row(
             Modifier
-                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 12.dp, vertical = 3.dp),
+                .background(Color.Black.copy(alpha = 0.88f), RoundedCornerShape(999.dp))
+                .border(1.5.dp, LocalAccent.current, RoundedCornerShape(999.dp))
+                .padding(horizontal = 14.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(clock, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            Text(clock, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
             Text(
                 buildString {
                     append(network)
                     if (battery >= 0) append("   ").append(if (charging) "⚡" else "").append(battery).append("%")
                 },
-                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
             )
         }
     }
