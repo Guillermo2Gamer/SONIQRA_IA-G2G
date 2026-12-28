@@ -311,7 +311,7 @@ private fun LazyListScope.results(
     }
     val songs = results.tracks.filterNot { top is CatalogItem.Song && it.id == top.track.id }
     if ((all || scope == SearchScope.Songs) && songs.isNotEmpty()) {
-        item { SectionHeading("Canciones", "See all".takeIf { all && songs.size > SongsOnAll }) { onScope(SearchScope.Songs) } }
+        item { SectionHeading("Canciones", "Ver todo".takeIf { all && songs.size > SongsOnAll }) { onScope(SearchScope.Songs) } }
         itemsIndexed(if (all) songs.take(SongsOnAll) else songs, key = { index, it -> "track:${it.id}_$index" }) { _, track ->
             TrackRow(
                 track = track,
@@ -348,7 +348,7 @@ private fun <T : CatalogItem> LazyListScope.shelf(
 ) {
     val all = scope == SearchScope.All
     if (entries.isEmpty() || !(all || scope == own)) return
-    item { SectionHeading(title, "See all".takeIf { all && entries.size > ShelfOnAll }) { onScope(own) } }
+    item { SectionHeading(title, "Ver todo".takeIf { all && entries.size > ShelfOnAll }) { onScope(own) } }
     if (all) {
         item(key = "$title:shelf") {
             CoverShelf(entries.distinctBy { it.stableId }.take(ShelfOnAll), subtitle, round) { actions.onOpenDetail(it.stableId) }

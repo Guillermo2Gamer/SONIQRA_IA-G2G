@@ -22,6 +22,7 @@ package dev.sfg.orchard.mobile.app
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
@@ -231,7 +232,9 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         )
                     }
 
+                    val wideLayout = dev.sfg.orchard.mobile.ui.foldable.isFoldableOrWideLayout()
                     val contentModifier = Modifier.fillMaxSize().then(contentInset)
+                        .then(if (wideLayout && !chromeHidden) Modifier.padding(start = 248.dp) else Modifier)
 
                     Box(contentModifier.nestedScroll(dockCollapse.connection)) {
                         OrchardNavigation(navController, viewModel, playback, targets, library, settings, onOpenSearch = { searchOpen = true })
@@ -262,18 +265,14 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 if (!chromeHidden) {
                     Box(Modifier.fillMaxSize().then(contentInset)) {
                         if (isFoldable) {
-                            dev.sfg.orchard.mobile.ui.foldable.FoldableSidePill(
+                            dev.sfg.orchard.mobile.ui.foldable.SoniqraSidebar(
                                 currentRoute = chromeRoute,
                                 onSelect = selectTopLevel,
                                 onSearch = { searchOpen = true },
                                 showSettings = settings.showSettingsTab,
-                                modifier = Modifier.align(Alignment.BottomEnd),
-                            )
-                            Box(Modifier.align(Alignment.BottomCenter)) {
-                                readout(
-                                    Modifier.widthIn(max = dev.sfg.orchard.mobile.ui.foldable.FoldableReadoutMaxWidth)
-                                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                                )
+                                modifier = Modifier.align(Alignment.CenterStart),
+                            ) {
+                                readout(Modifier.fillMaxWidth())
                             }
                         } else {
                             OrchardDock(

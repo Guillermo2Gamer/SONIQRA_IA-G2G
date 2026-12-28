@@ -26,17 +26,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -45,61 +54,107 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.sfg.orchard.mobile.ui.components.dockGlass
 import dev.sfg.orchard.mobile.ui.navigation.Routes
 
-private data class PillItem(val route: String, val label: String, val icon: ImageVector)
+private data class SidebarItem(val route: String?, val label: String, val icon: ImageVector)
 
-private val homeItem = PillItem(Routes.HOME, "Inicio", Icons.Rounded.Home)
-private val libraryItem = PillItem(Routes.LIBRARY, "Biblioteca", Icons.Rounded.LibraryMusic)
-private val settingsItem = PillItem(Routes.SETTINGS, "Ajustes", Icons.Rounded.Person)
-
-/** Icon-only vertical glass pill at the end edge for tablets and unfolded foldables. */
+/**
+ * Spotify-style left sidebar for horizontal / wide layouts, in FENORA translucent glass:
+ * Inicio, Buscar, Tu biblioteca, Crear and DJ IA, with the mini player at its foot.
+ * Vertical phones never see it; they keep the bottom dock.
+ */
 @Composable
-fun FoldableSidePill(
+fun SoniqraSidebar(
     currentRoute: String?,
     onSelect: (String) -> Unit,
     onSearch: () -> Unit,
     showSettings: Boolean,
     modifier: Modifier = Modifier,
+    miniPlayer: @Composable () -> Unit,
 ) {
-    val items = listOfNotNull(homeItem, libraryItem, settingsItem.takeIf { showSettings })
-    val selected =
-        items.firstOrNull { it.route == currentRoute }
-            ?: settingsItem.takeIf { showSettings && currentRoute == Routes.SETTINGS_HOME_LAYOUT }
+    val filter = dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current
     Column(
-        modifier = modifier.padding(12.dp).dockGlass().padding(6.dp).selectableGroup(),
+        modifier = modifier
+            .width(224.dp)
+            .fillMaxHeight()
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
+            .dockGlass()
+            .padding(horizontal = 12.dp, vertical = 16.dp)
+            .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        items.forEach { item ->
-            PillButton(item.icon, item.label, item == selected) { onSelect(item.route) }
+        Text(
+            "SONIQRA IA",
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(start = 12.dp, bottom = 14.dp),
+        )
+        SidebarRow(Icons.Rounded.Home, "Inicio", currentRoute == Routes.HOME && filter != dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA) {
+            dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current =
+                dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.TODO
+            onSelect(Routes.HOME)
         }
-        PillButton(Icons.Rounded.Search, "Buscar", false, onSearch)
+        SidebarRow(Icons.Rounded.Search, "Buscar", currentRoute == Routes.SEARCH, onSearch)
+        SidebarRow(Icons.Rounded.LibraryMusic, "Tu biblioteca", currentRoute == Routes.LIBRARY) {
+            onSelect(Routes.LIBRARY)
+        }
+        SidebarRow(Icons.Rounded.Add, "Crear", false) {
+            // Crear vive en Tu biblioteca: ahí está el botón + con Nueva playlist.
+            onSelect(Routes.LIBRARY)
+        }
+        SidebarRow(
+            Icons.Rounded.AutoAwesome,
+            "DJ IA",
+            currentRoute == Routes.HOME && filter == dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA,
+        ) {
+            dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current =
+                dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA
+            onSelect(Routes.HOME)
+        }
+        if (showSettings) {
+            SidebarRow(Icons.Rounded.Person, "Ajustes", currentRoute == Routes.SETTINGS) {
+                onSelect(Routes.SETTINGS)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        miniPlayer()
     }
 }
 
 @Composable
-private fun PillButton(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val background by animateColorAsState(
         if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
         tween(180),
-        label = "PillSelect",
+        label = "SidebarSelect",
     )
-    Box(
-        modifier =
-            Modifier.size(52.dp)
-                .clip(CircleShape)
-                .background(background)
-                .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(background)
+            .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Icon(
             icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
+            tint = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
             modifier = Modifier.size(24.dp),
+        )
+        Text(
+            label,
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
+            fontSize = 16.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
         )
     }
 }

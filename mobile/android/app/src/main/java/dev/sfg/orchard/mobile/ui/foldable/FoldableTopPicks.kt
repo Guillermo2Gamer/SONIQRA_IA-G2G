@@ -57,7 +57,7 @@ import dev.sfg.orchard.mobile.ui.scroll.OrchardLazyRow as LazyRow
 internal data class TopPick(val eyebrow: String, val item: CatalogItem)
 
 private val PickRadius = 10.dp
-private val PickFooterHeight = 78.dp
+private val PickFooterHeight = 92.dp
 private val PickGap = 16.dp
 private val PickGutter = 24.dp
 
@@ -113,5 +113,5 @@ private fun TopPickCard(pick: TopPick, modifier: Modifier, onOpen: (CatalogItem)
 
 @Composable
 private fun PickLine(text: String, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight, color: Color) {
-    Text(text = text, fontSize = size, fontWeight = weight, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(text = text, fontSize = size, fontWeight = weight, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
