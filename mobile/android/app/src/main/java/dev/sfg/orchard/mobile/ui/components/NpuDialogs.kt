@@ -1,4 +1,3 @@
-/*
  * Copyright (C) 2026 SFG545
  *
  * This file is part of Orchard.
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sfg.orchard.mobile.model.OrchardSettings
 import dev.sfg.orchard.mobile.playback.smart.npu.NpuSupport
@@ -197,9 +197,19 @@ private fun NpuDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = onDismiss != null,
             dismissOnBackPress = onDismiss != null),
     ) {
+        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect {
+            dialogWindow?.let { w ->
+                w.setDimAmount(0.78f)
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    w.attributes = w.attributes.apply { blurBehindRadius = 80 }
+                }
+            }
+        }
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = CanopyColors.Surface,
+            color = Color(0xFF16161E),
             border = BorderStroke(1.dp, CanopyColors.RuleStrong),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).widthIn(max = 400.dp),
         ) {

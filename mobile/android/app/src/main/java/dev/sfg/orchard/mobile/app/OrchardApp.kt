@@ -231,7 +231,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             // blur a recording it is itself part of, which is why the pill and the bar were
             // lifted out of this box and into the overlay below.
             CompositionLocalProvider(LocalArtworkMotionEnabled provides !playerOpen) {
-                Box(Modifier.fillMaxSize().then(if (devicesOpen) Modifier.blur(18.dp) else Modifier).then(if (chromeHidden) Modifier else Modifier.glassSceneSource(glassScene))) {
+                Box(Modifier.fillMaxSize().then(if (devicesOpen) Modifier.blur(36.dp) else Modifier).then(if (chromeHidden) Modifier else Modifier.glassSceneSource(glassScene))) {
                     Box(Modifier.fillMaxSize().glassWashSource(glassScene)) {
                         ArtworkBackdrop(
                             palette = if (chosenAccent != null) backdropPalette.copy(accent = chosenAccent, top = chosenAccent, bottom = chosenAccent) else backdropPalette,

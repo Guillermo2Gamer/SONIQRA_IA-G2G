@@ -1,4 +1,3 @@
-/*
  * Copyright (C) 2026 SFG545
  *
  * This file is part of Orchard.
@@ -63,6 +62,13 @@ private val OrchardColorScheme = darkColorScheme(
     outline = Color.White.copy(alpha = 0.22f),
     outlineVariant = Color.White.copy(alpha = 0.32f),
     error = CanopyColors.Danger,
+    // Windows/sheets: strong dark scrim + opaque containers so text stays readable.
+    scrim = Color.Black.copy(alpha = 0.78f),
+    surfaceContainerLowest = Color(0xFF0B0B10),
+    surfaceContainerLow = Color(0xFF121218),
+    surfaceContainer = Color(0xFF16161E),
+    surfaceContainerHigh = Color(0xFF1B1B24),
+    surfaceContainerHighest = Color(0xFF20202A),
 )
 
 /** Modern expressive rounded corners. */
