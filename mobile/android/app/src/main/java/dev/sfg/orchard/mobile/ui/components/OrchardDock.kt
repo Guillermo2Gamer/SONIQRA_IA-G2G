@@ -20,7 +20,9 @@
 package dev.sfg.orchard.mobile.ui.components
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,12 +139,17 @@ fun OrchardDock(
             )
             tabs.forEach { (tab, action) ->
                 val (label, icon, selected) = tab
+                val tint by animateColorAsState(
+                    targetValue = if (selected) accent else Color.White.copy(alpha = 0.72f),
+                    animationSpec = tween(320),
+                    label = "DockTint",
+                )
                 Column(
                     Modifier.weight(1f).soniqraFocus(RoundedCornerShape(14.dp)).clickable(onClick = action).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(icon, contentDescription = label, tint = if (selected) Color.White else Color.White.copy(alpha = 0.72f))
-                    Text(label, color = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
+                    Icon(icon, contentDescription = label, tint = tint)
+                    Text(label, color = tint,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                 }
             }

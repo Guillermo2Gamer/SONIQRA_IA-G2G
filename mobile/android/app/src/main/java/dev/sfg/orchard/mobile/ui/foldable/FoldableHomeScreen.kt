@@ -38,6 +38,7 @@ import dev.sfg.orchard.mobile.model.CatalogItem
 import dev.sfg.orchard.mobile.model.LoadState
 import dev.sfg.orchard.mobile.ui.components.HomeSectionShimmer
 import dev.sfg.orchard.mobile.ui.screens.HomeData
+import dev.sfg.orchard.mobile.ui.screens.VideoFeed
 import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter
 import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState
 import dev.sfg.orchard.mobile.ui.screens.isPodcastItem
@@ -82,12 +83,12 @@ fun FoldableHomeScreen(data: HomeData) {
     val picks = remember(data.sections, data.playlists, homeFilter) {
         topPicks(data).filter { itemMatchesHomeFilter(it.item, homeFilter) }
     }
-    var videoSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    var videoFeed by remember { mutableStateOf(VideoFeed()) }
     var videosLoading by remember { mutableStateOf(false) }
     LaunchedEffect(homeFilter) {
-        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoSuggestions.isEmpty()) {
+        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoFeed.home.isEmpty() && videoFeed.subscriptions.isEmpty()) {
             videosLoading = true
-            videoSuggestions = actions.fetchVideos?.invoke().orEmpty()
+            videoFeed = actions.fetchVideos?.invoke() ?: VideoFeed()
             videosLoading = false
         }
     }
@@ -103,9 +104,8 @@ fun FoldableHomeScreen(data: HomeData) {
             if (homeFilter == SoniqraHomeFilter.VIDEOS) {
                 item {
                     dev.sfg.orchard.mobile.ui.screens.SoniqraVideosSpace(
-                        items = videoSuggestions,
+                        feed = videoFeed,
                         loading = videosLoading,
-                        onBackToMusic = { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
                         onSearch = actions.searchVideos,
                         onDownloadAudio = actions.downloadAudio,
                         onDownloadVideo = actions.downloadVideo,
