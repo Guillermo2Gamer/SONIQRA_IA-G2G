@@ -221,7 +221,7 @@ fun OrchardTheme(useSystemColors: Boolean = false, themeAccentArgb: Int = 0, con
 
     CompositionLocalProvider(LocalAccent provides accent) {
         MaterialTheme(
-            colorScheme = OrchardColorScheme.copy(primary = accent, secondary = accent),
+            colorScheme = OrchardColorScheme.copy(primary = accent, secondary = accent, tertiary = accent, primaryContainer = accent, secondaryContainer = accent.copy(alpha = 0.35f), surfaceTint = accent, inversePrimary = accent),
             typography = soniqraTypography(accent),
             shapes = OrchardShapes,
         ) {

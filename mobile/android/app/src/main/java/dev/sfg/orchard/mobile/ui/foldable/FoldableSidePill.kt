@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sfg.orchard.mobile.ui.components.dockGlass
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.navigation.Routes
 
 private data class SidebarItem(val route: String?, val label: String, val icon: ImageVector)
@@ -103,16 +104,16 @@ fun SoniqraSidebar(
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(start = 12.dp, bottom = 14.dp),
         )
-        SidebarRow(Icons.Rounded.Home, "Inicio", currentRoute == Routes.HOME && filter != dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA) {
+        SidebarRow(Icons.Rounded.Home, tr("Inicio", "Home"), currentRoute == Routes.HOME && filter != dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA) {
             dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current =
                 dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.TODO
             onSelect(Routes.HOME)
         }
-        SidebarRow(Icons.Rounded.Search, "Buscar", currentRoute == Routes.SEARCH, onSearch)
-        SidebarRow(Icons.Rounded.LibraryMusic, "Tu biblioteca", currentRoute == Routes.LIBRARY) {
+        SidebarRow(Icons.Rounded.Search, tr("Buscar", "Search"), currentRoute == Routes.SEARCH, onSearch)
+        SidebarRow(Icons.Rounded.LibraryMusic, tr("Tu biblioteca", "Your library"), currentRoute == Routes.LIBRARY) {
             onSelect(Routes.LIBRARY)
         }
-        SidebarRow(Icons.Rounded.Add, "Crear", false) {
+        SidebarRow(Icons.Rounded.Add, tr("Crear", "Create"), false) {
             // Crear vive en Tu biblioteca: ahí está el botón + con Nueva playlist.
             onSelect(Routes.LIBRARY)
         }
@@ -126,7 +127,7 @@ fun SoniqraSidebar(
             onSelect(Routes.HOME)
         }
         if (showSettings) {
-            SidebarRow(Icons.Rounded.Person, "Ajustes", currentRoute == Routes.SETTINGS) {
+            SidebarRow(Icons.Rounded.Person, tr("Ajustes", "Settings"), currentRoute == Routes.SETTINGS) {
                 onSelect(Routes.SETTINGS)
             }
         }

@@ -69,6 +69,7 @@ import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
+import dev.sfg.orchard.mobile.ui.components.tr
 
 /** Masthead: mark and greeting as an eyebrow over the large title, avatar on the right. */
 @Composable
@@ -116,7 +117,7 @@ internal fun GlassHomeHeader(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Escuchar ahora",
+                text = tr("Escuchar ahora", "Listen now"),
                 fontSize = 30.sp,
                 lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,

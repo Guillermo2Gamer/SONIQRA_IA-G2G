@@ -1,4 +1,3 @@
-<resources>
   <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
     <item name="android:fontFamily">sans</item>
     <item name="android:windowNoTitle">true</item>
@@ -15,6 +14,17 @@
     <item name="android:navigationBarColor">@color/orchard_night</item>
     <item name="android:statusBarColor">@color/orchard_night</item>
     <item name="android:windowLightStatusBar">false</item>
-    <item name="mediaRouteTheme">@style/Theme.MediaRouter</item>
+    <item name="mediaRouteTheme">@style/Theme.Soniqra.MediaRouter</item>
+  </style>
+  <style name="Theme.Soniqra.MediaRouter" parent="Theme.MediaRouter">
+    <item name="android:windowBackground">@drawable/soniqra_cast_bg</item>
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:backgroundDimAmount">0.78</item>
+    <item name="android:colorPrimary">#FF2D78</item>
+    <item name="colorPrimary">#FF2D78</item>
+    <item name="android:colorAccent">#FF2D78</item>
+    <item name="colorAccent">#FF2D78</item>
+    <item name="android:textColorPrimary">#FFFFFF</item>
+    <item name="android:textColorSecondary">#D8D8E2</item>
   </style>
 </resources>

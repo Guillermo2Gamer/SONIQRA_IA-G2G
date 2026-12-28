@@ -129,10 +129,10 @@ fun OrchardDock(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val tabs = listOf(
-                Triple("Inicio", Icons.Rounded.Home, currentRoute == Routes.HOME) to { onSelect(Routes.HOME) },
-                Triple("Buscar", Icons.Rounded.Search, currentRoute == Routes.SEARCH) to onSearch,
-                Triple("Tu biblioteca", Icons.Rounded.LibraryMusic, currentRoute == Routes.LIBRARY) to { onSelect(Routes.LIBRARY) },
-                Triple("Crear", Icons.Rounded.Add, false) to { onSelect(Routes.LIBRARY) },
+                Triple(tr("Inicio", "Home"), Icons.Rounded.Home, currentRoute == Routes.HOME) to { onSelect(Routes.HOME) },
+                Triple(tr("Buscar", "Search"), Icons.Rounded.Search, currentRoute == Routes.SEARCH) to onSearch,
+                Triple(tr("Tu biblioteca", "Your library"), Icons.Rounded.LibraryMusic, currentRoute == Routes.LIBRARY) to { onSelect(Routes.LIBRARY) },
+                Triple(tr("Crear", "Create"), Icons.Rounded.Add, false) to { onSelect(Routes.LIBRARY) },
             )
             tabs.forEach { (tab, action) ->
                 val (label, icon, selected) = tab
@@ -150,9 +150,9 @@ fun OrchardDock(
                     Modifier.weight(1f).clickable { onSelect(Routes.SETTINGS) }.padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(Icons.Rounded.Person, contentDescription = "Ajustes",
+                    Icon(Icons.Rounded.Person, contentDescription = tr("Ajustes", "Settings"),
                         tint = if (currentRoute == Routes.SETTINGS) Color.White else Color.White.copy(alpha = 0.72f))
-                    Text("Ajustes", color = Color.White.copy(alpha = 0.72f),
+                    Text(tr("Ajustes", "Settings"), color = Color.White.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                 }
             }
