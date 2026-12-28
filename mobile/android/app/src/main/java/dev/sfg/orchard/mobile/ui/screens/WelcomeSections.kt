@@ -28,7 +28,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.sfg.orchard.mobile.ui.motion.riseIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,12 +68,20 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,7 +98,10 @@ import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 import dev.sfg.orchard.mobile.ui.theme.SoniqraThemePresets
 import androidx.compose.ui.graphics.toArgb
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 internal fun WelcomeHeroHeader() {
@@ -277,7 +291,7 @@ internal fun WelcomeVisualsSection(
             Text("Elige el color de SONIQRA; el vidrio se tiñe con él", style = MaterialTheme.typography.bodySmall, color = CanopyColors.Muted)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                SoniqraThemePresets.forEach { (name, color) ->
+                SoniqraThemePresets.dropLast(1).forEach { (name, color) ->
                     val selected = settings.themeAccentArgb == color.toArgb()
                     Box(
                         Modifier.size(34.dp).clip(CircleShape).background(color, CircleShape)
@@ -285,8 +299,100 @@ internal fun WelcomeVisualsSection(
                             .clickable { onUpdateSettings(settings.copy(themeAccentArgb = color.toArgb(), useSystemColors = false)) },
                     )
                 }
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape)
+                        .background(Brush.sweepGradient(listOf(Color(0xFFFF2D78), Color(0xFFFF8A3D), Color(0xFFFFC94D), Color(0xFF1ED760), Color(0xFF00E5FF), Color(0xFF8B46FF), Color(0xFFFF2D78))), CircleShape)
+                        .border(2.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Palette, contentDescription = "Rueda de colores", tint = Color.White, modifier = Modifier.size(18.dp)) }
+            }
+            SoniqraColourWheel(settings, onUpdateSettings)
+        }
+    }
+}
+
+@Composable
+private fun SoniqraColourWheel(settings: OrchardSettings, onUpdateSettings: (OrchardSettings) -> Unit) {
+    val selected = settings.themeAccentArgb
+    val initial = remember(selected) {
+        if (selected != 0) FloatArray(3).also { android.graphics.Color.colorToHSV(selected, it) }
+        else floatArrayOf(330f, 0.85f, 1f)
+    }
+    var hue by remember(selected) { mutableFloatStateOf(initial[0]) }
+    var saturation by remember(selected) { mutableFloatStateOf(initial[1].coerceIn(0.15f, 1f)) }
+    var brightness by remember(selected) { mutableFloatStateOf(initial[2].coerceIn(0.35f, 1f)) }
+    var wheelOpen by remember { mutableStateOf(true) }
+    val current = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness)))
+    fun apply(h: Float = hue, sat: Float = saturation, bri: Float = brightness) {
+        onUpdateSettings(settings.copy(themeAccentArgb = android.graphics.Color.HSVToColor(floatArrayOf(h, sat, bri)), useSystemColors = false))
+    }
+    fun pick(offset: Offset, sizePx: Float) {
+        val dx = offset.x - sizePx / 2f
+        val dy = offset.y - sizePx / 2f
+        var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+        if (deg < 0f) deg += 360f
+        hue = deg
+        apply(h = deg)
+    }
+    Spacer(Modifier.height(14.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(
+            onClick = { wheelOpen = !wheelOpen },
+            colors = ButtonDefaults.buttonColors(containerColor = current, contentColor = Color.White),
+            shape = RoundedCornerShape(50),
+        ) {
+            Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Rueda", fontWeight = FontWeight.Bold)
+        }
+        Column {
+            Text("Tu color", color = CanopyColors.Text, fontWeight = FontWeight.Bold)
+            Text("#%06X".format(current.toArgb() and 0xFFFFFF), color = CanopyColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    if (wheelOpen) {
+        Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+            Canvas(
+                Modifier.size(230.dp)
+                    .pointerInput(Unit) { detectTapGestures { pick(it, size.width.toFloat()) } }
+                    .pointerInput(Unit) { detectDragGestures { change, _ -> pick(change.position, size.width.toFloat()) } },
+            ) {
+                val ring = size.minDimension * 0.17f
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red),
+                    ),
+                    radius = size.minDimension / 2f - ring / 2f,
+                    style = Stroke(width = ring),
+                )
+                val rad = Math.toRadians(hue.toDouble())
+                val r = size.minDimension / 2f - ring / 2f
+                val thumb = Offset(center.x + (cos(rad) * r).toFloat(), center.y + (sin(rad) * r).toFloat())
+                drawCircle(Color.White, radius = ring * 0.42f, center = thumb)
+                drawCircle(current, radius = ring * 0.30f, center = thumb)
+            }
+            Box(
+                Modifier.size(92.dp).clip(CircleShape).background(current, CircleShape)
+                    .border(3.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("#%06X".format(current.toArgb() and 0xFFFFFF), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
+        Text("Brillo", color = CanopyColors.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+        Slider(
+            value = brightness,
+            onValueChange = { brightness = it; apply(bri = it) },
+            valueRange = 0.35f..1f,
+            colors = SliderDefaults.colors(thumbColor = current, activeTrackColor = current, inactiveTrackColor = Color.White.copy(alpha = 0.20f)),
+        )
+        Text("Intensidad", color = CanopyColors.Text, fontWeight = FontWeight.Bold)
+        Slider(
+            value = saturation,
+            onValueChange = { saturation = it; apply(sat = it) },
+            valueRange = 0.15f..1f,
+            colors = SliderDefaults.colors(thumbColor = current, activeTrackColor = current, inactiveTrackColor = Color.White.copy(alpha = 0.20f)),
+        )
     }
 }
 
