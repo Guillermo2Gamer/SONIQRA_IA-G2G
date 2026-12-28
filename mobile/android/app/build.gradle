@@ -88,7 +88,7 @@ android {
         applicationId = 'com.guillermo2g.soniqraia'
         minSdk = orchardMinSdk
         targetSdk = 36
-        versionCode = 20012
+        versionCode = 20013
         versionName = '1.0.0'
         buildConfigField 'String', 'CODENAME', '"Macros Reattempts"'
         // The upstream updater points at Orchard releases, whose APK has a
@@ -141,6 +141,11 @@ android {
     buildTypes {
         // The Android plugin owns the developer-local debug keystore.
         debug {
+            // SONIQRA IA fixed signing: when the signing environment is present
+            // (CI decrypts the encrypted keystore with a GitHub Secret), debug
+            // builds are signed with the same fixed key every time, so each new
+            // APK installs over the previous one without uninstalling.
+            if (orchardReleaseSigningReady) signingConfig = signingConfigs.release
             // A distinct package so a debug build installs *alongside* a release one rather than
             // replacing it, and a distinct label so the two are tellable apart in the launcher.
             // Everything that derives from the application id follows automatically: the
