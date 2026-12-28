@@ -12,6 +12,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
 /**
@@ -28,8 +30,10 @@ fun Modifier.soniqraFocus(shape: Shape): Modifier {
         .then(
             if (focused) {
                 Modifier
-                    .background(Color.White.copy(alpha = 0.14f), shape)
-                    .border(3.dp, accent, shape)
+                    .zIndex(10f)
+                    .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }
+                    .background(accent.copy(alpha = 0.38f), shape)
+                    .border(5.dp, Color.White, shape)
             } else {
                 Modifier
             }
