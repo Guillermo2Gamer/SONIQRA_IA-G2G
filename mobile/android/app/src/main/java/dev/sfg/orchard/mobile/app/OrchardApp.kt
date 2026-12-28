@@ -277,7 +277,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             }
 
             Box(Modifier.fillMaxSize()) {
-                if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopCenter))
+                if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopStart).zIndex(50f))
                 if (!chromeHidden) {
                     Box(Modifier.fillMaxSize().then(contentInset)) {
                         if (isFoldable) {
