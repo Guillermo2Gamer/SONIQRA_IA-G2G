@@ -276,11 +276,11 @@ internal fun WelcomeVisualsSection(
             Text("Cambiar tema", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = CanopyColors.Text)
             Text("Elige el color de SONIQRA; el vidrio se tiñe con él", style = MaterialTheme.typography.bodySmall, color = CanopyColors.Muted)
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 SoniqraThemePresets.forEach { (name, color) ->
                     val selected = settings.themeAccentArgb == color.toArgb()
                     Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(color, CircleShape)
+                        Modifier.size(34.dp).clip(CircleShape).background(color, CircleShape)
                             .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.35f), CircleShape)
                             .clickable { onUpdateSettings(settings.copy(themeAccentArgb = color.toArgb(), useSystemColors = false)) },
                     )

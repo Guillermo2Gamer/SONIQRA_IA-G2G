@@ -199,18 +199,24 @@ internal fun AppearancePage(
     }
 }
 
-/** SONIQRA theme picker: preset colours plus a custom hue, persisted in settings. */
+/** SONIQRA theme picker: preset colours plus a full custom palette, persisted in settings. */
 @Composable
 private fun ColourSourceRow(settings: OrchardSettings, onSettings: (OrchardSettings) -> Unit) {
     val selected = settings.themeAccentArgb
-    var hue by androidx.compose.runtime.remember(selected) {
-        androidx.compose.runtime.mutableFloatStateOf(
-            if (selected != 0) {
-                val hsv = FloatArray(3)
-                android.graphics.Color.colorToHSV(selected, hsv)
-                hsv[0]
-            } else 140f,
-        )
+    val initialHsv = remember(selected) {
+        if (selected != 0) {
+            FloatArray(3).also { android.graphics.Color.colorToHSV(selected, it) }
+        } else floatArrayOf(140f, 0.85f, 1f)
+    }
+    var hue by remember(selected) { androidx.compose.runtime.mutableFloatStateOf(initialHsv[0]) }
+    var saturation by remember(selected) { androidx.compose.runtime.mutableFloatStateOf(initialHsv[1].coerceIn(0.15f, 1f)) }
+    var brightness by remember(selected) { androidx.compose.runtime.mutableFloatStateOf(initialHsv[2].coerceIn(0.35f, 1f)) }
+    var paletteOpen by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val presets = dev.sfg.orchard.mobile.ui.theme.SoniqraThemePresets.dropLast(1)
+    val isCustom = selected != 0 && presets.none { it.second.toArgb() == selected }
+    fun applyCustom(h: Float = hue, sat: Float = saturation, bri: Float = brightness) {
+        val argb = android.graphics.Color.HSVToColor(floatArrayOf(h, sat, bri))
+        onSettings(settings.copy(themeAccentArgb = argb, useSystemColors = false))
     }
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -221,10 +227,10 @@ private fun ColourSourceRow(settings: OrchardSettings, onSettings: (OrchardSetti
             }
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(top = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         ) {
-            dev.sfg.orchard.mobile.ui.theme.SoniqraThemePresets.forEach { (name, color) ->
+            presets.forEach { (name, color) ->
                 val argb = color.toArgb()
                 val isSelected = selected == argb
                 androidx.compose.foundation.layout.Box(
@@ -239,28 +245,98 @@ private fun ColourSourceRow(settings: OrchardSettings, onSettings: (OrchardSetti
                         .clickable { onSettings(settings.copy(themeAccentArgb = argb, useSystemColors = false)) },
                 )
             }
+            // Last circle is the palette: any colour Guille wants, never a cut-off preset.
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .size(38.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.sweepGradient(
+                            listOf(
+                                Color(0xFFFF2D78), Color(0xFFFF8A3D), Color(0xFFFFC94D),
+                                Color(0xFF1ED760), Color(0xFF00E5FF), Color(0xFF8B46FF),
+                                Color(0xFFFF2D78),
+                            ),
+                        ),
+                        androidx.compose.foundation.shape.CircleShape,
+                    )
+                    .border(
+                        if (isCustom || paletteOpen) 3.dp else 1.dp,
+                        if (isCustom || paletteOpen) Color.White else Color.White.copy(alpha = 0.35f),
+                        androidx.compose.foundation.shape.CircleShape,
+                    )
+                    .clickable { paletteOpen = !paletteOpen },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    Icons.Rounded.Palette,
+                    contentDescription = "Paleta de colores personalizada",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
-        Text(
-            "Color personalizado",
-            color = SettingsStyle.Title,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(top = 18.dp),
-        )
-        androidx.compose.material3.Slider(
-            value = hue,
-            onValueChange = { value ->
-                hue = value
-                val argb = android.graphics.Color.HSVToColor(floatArrayOf(value, 0.85f, 1f))
-                onSettings(settings.copy(themeAccentArgb = argb, useSystemColors = false))
-            },
-            valueRange = 0f..360f,
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))),
-                activeTrackColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))),
-                inactiveTrackColor = Color.White.copy(alpha = 0.20f),
-            ),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+        if (paletteOpen) {
+            val customColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness)))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(top = 18.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(38.dp)
+                        .background(customColor, androidx.compose.foundation.shape.CircleShape)
+                        .border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape),
+                )
+                Column {
+                    Text(
+                        "Tu color",
+                        color = SettingsStyle.Title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "#%06X".format(customColor.toArgb() and 0xFFFFFF),
+                        color = SettingsStyle.Title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Text("Color", color = SettingsStyle.Title, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            androidx.compose.material3.Slider(
+                value = hue,
+                onValueChange = { hue = it; applyCustom(h = it) },
+                valueRange = 0f..360f,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = customColor,
+                    activeTrackColor = customColor,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.20f),
+                ),
+            )
+            Text("Intensidad", color = SettingsStyle.Title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.Slider(
+                value = saturation,
+                onValueChange = { saturation = it; applyCustom(sat = it) },
+                valueRange = 0.15f..1f,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = customColor,
+                    activeTrackColor = customColor,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.20f),
+                ),
+            )
+            Text("Brillo", color = SettingsStyle.Title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.Slider(
+                value = brightness,
+                onValueChange = { brightness = it; applyCustom(bri = it) },
+                valueRange = 0.35f..1f,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = customColor,
+                    activeTrackColor = customColor,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.20f),
+                ),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 10.dp)) {
             SettingsSegmented(
                 options = listOf(false to "Tema SONIQRA", true to "Colores del sistema"),
                 selected = settings.useSystemColors,
