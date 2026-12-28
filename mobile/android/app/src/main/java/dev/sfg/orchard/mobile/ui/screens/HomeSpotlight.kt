@@ -188,10 +188,10 @@ internal fun DiscoverCarousel(
         val state = rememberCarouselState { entries.size }
         HorizontalMultiBrowseCarousel(
             state = state,
-            preferredItemWidth = 190.dp,
+            preferredItemWidth = 132.dp,
             itemSpacing = 10.dp,
             contentPadding = PaddingValues(horizontal = HomeGutter),
-            modifier = Modifier.fillMaxWidth().height(168.dp),
+            modifier = Modifier.fillMaxWidth().height(118.dp),
         ) { index ->
             val entry = entries[index]
             DiscoverCard(

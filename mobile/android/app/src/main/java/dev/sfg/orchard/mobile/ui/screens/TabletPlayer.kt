@@ -319,7 +319,8 @@ fun TabletPlayerBody(
                                     }
                                 },
                                 transport = {
-                                    CollapseWithChrome(chrome, keepHeight = crease) {
+                                    // SONIQRA: los 5 controles siempre visibles en horizontal
+                                    run {
                                         TabletTransportControls(
                                             isPlaying = playback.isPlaying,
                                             shuffle = playback.shuffle,
