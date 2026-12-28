@@ -28,7 +28,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,7 +119,7 @@ fun NowPlayingOverlay(
         LocalTallArtToggle provides tallArtToggle,
     ) {
         NowPlayingScreen(
-            modifier = modifier,
+            modifier = modifier.then(if (devicesOpen || playlistPickerTrack != null) Modifier.blur(18.dp) else Modifier),
             collapseBounds = collapseBounds,
             collapseArtworkBounds = collapseArtworkBounds,
             restingCoverBounds = restingCoverBounds,
@@ -185,6 +191,9 @@ fun NowPlayingOverlay(
         )
     }
 
+    if (devicesOpen || playlistPickerTrack != null) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+    }
     if (devicesOpen) {
         DevicesSheetHost(viewModel, targets) { devicesOpen = false }
     }

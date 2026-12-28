@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.sfg.orchard.mobile.audio.isFoldableHardware
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.audio.isTabletForm
 import dev.sfg.orchard.mobile.connect.ConnectState
 import dev.sfg.orchard.mobile.model.DeviceType
@@ -112,7 +113,8 @@ fun DevicesSheet(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = CanopyColors.Surface,
+            containerColor = CanopyColors.Surface.copy(alpha = 0.96f),
+            scrimColor = Color.Black.copy(alpha = 0.55f),
             dragHandle = { BottomSheetDefaults.DragHandle(color = CanopyColors.Muted.copy(alpha = 0.4f)) },
         ) {
             FrostedDevicesScreenContent(
@@ -143,7 +145,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = shape,
-            color = Color.Transparent,
+            color = CanopyColors.Surface.copy(alpha = 0.97f),
             modifier =
                 Modifier.fillMaxWidth()
                     .glassPane(shape, GlassTone.PANEL)
@@ -173,7 +175,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "Rename This Device",
+                    text = tr("Renombrar este dispositivo", "Rename This Device"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Text,
                 )
@@ -181,7 +183,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
                 Spacer(Modifier.height(4.dp))
 
                 Text(
-                    text = "Set a custom name for this device in Connect and Listening Parties.",
+                    text = tr("Ponle un nombre a este dispositivo en Connect y en las fiestas de escucha.", "Set a custom name for this device in Connect and Listening Parties."),
                     style = MaterialTheme.typography.bodySmall,
                     color = CanopyColors.Muted,
                     textAlign = TextAlign.Center,
@@ -209,7 +211,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
                             IconButton(onClick = { nameInput = "" }) {
                                 Icon(
                                     Icons.Rounded.Close,
-                                    contentDescription = "Clear",
+                                    contentDescription = tr("Borrar", "Clear"),
                                     tint = CanopyColors.Muted,
                                 )
                             }
@@ -274,7 +276,7 @@ fun RenameDeviceDialog(device: PlaybackDevice, onDismiss: () -> Unit, onConfirm:
                             ),
                         modifier = Modifier.weight(1f).height(44.dp),
                     ) {
-                        Text("Save", fontWeight = FontWeight.Bold)
+                        Text(tr("Guardar", "Save"), fontWeight = FontWeight.Bold)
                     }
                 }
             }

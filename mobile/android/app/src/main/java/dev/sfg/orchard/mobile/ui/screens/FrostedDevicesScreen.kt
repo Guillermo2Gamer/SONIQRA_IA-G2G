@@ -35,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.sfg.orchard.mobile.ui.motion.riseIn
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.scroll.orchardVerticalScroll as verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -114,11 +115,11 @@ internal fun FrostedDevicesScreenContent(
             Spacer(Modifier.height(8.dp))
             when {
                 !connect.available -> FrostedMessageBanner(
-                    "Iniciar sesión to your SONIQRA IA account in Ajustes to play on your other devices.",
+                    tr("Inicia sesión en tu cuenta SONIQRA IA en Ajustes para reproducir en tus otros dispositivos.", "Sign in to your SONIQRA IA account in Settings to play on your other devices."),
                 )
-                !connect.online -> FrostedMessageBanner("Reaching SONIQRA IA Connect…")
+                !connect.online -> FrostedMessageBanner(tr("Conectando con SONIQRA IA Connect…", "Reaching SONIQRA IA Connect…"))
                 availableDevices.isEmpty() -> FrostedMessageBanner(
-                    "No other devices are online. Open SONIQRA IA on your computer and sign in to the same SONIQRA IA account.",
+                    tr("No hay otros dispositivos en línea. Abre SONIQRA IA en tu computadora e inicia sesión con la misma cuenta.", "No other devices are online. Open SONIQRA IA on your computer and sign in to the same SONIQRA IA account."),
                 )
             }
             if (availableDevices.isNotEmpty()) {
@@ -221,7 +222,7 @@ private fun FrostedActiveDeviceHeroCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Current output",
+                        text = tr("Salida actual", "Current output"),
                         style =
                             MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
@@ -256,9 +257,9 @@ private fun FrostedActiveDeviceHeroCard(
                         text =
                             subtitlePrefix +
                                 when {
-                                    controlledBy.isNotEmpty() -> "Controlled by ${controlledBy.joinToString()}"
-                                    device.isLocal -> "This $deviceWord"
-                                    else -> "Playing there, controlled from here"
+                                    controlledBy.isNotEmpty() -> tr("Controlado por ${controlledBy.joinToString()}", "Controlled by ${controlledBy.joinToString()}")
+                                    device.isLocal -> tr("Este teléfono", "This $deviceWord")
+                                    else -> tr("Suena ahí, se controla desde aquí", "Playing there, controlled from here")
                                 },
                         style = MaterialTheme.typography.bodySmall,
                         color = CanopyColors.Muted,
@@ -266,7 +267,7 @@ private fun FrostedActiveDeviceHeroCard(
                 }
 
                 // Live Equalizer wave animation
-                Icon(Icons.Rounded.CheckCircle, "Current output", tint = accent)
+                Icon(Icons.Rounded.CheckCircle, tr("Salida actual", "Current output"), tint = accent)
             }
 
             if (isTransferring) {
@@ -287,7 +288,7 @@ private fun FrostedActiveDeviceHeroCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Connecting…",
+                        text = tr("Conectando…", "Connecting…"),
                         style =
                             MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = CanopyColors.Text,
