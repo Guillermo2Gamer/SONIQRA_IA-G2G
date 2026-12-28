@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SONIQRA IA — Tu música, mezclada por IA</title>
+<meta name="description" content="SONIQRA IA: reproductor de música para Android con letras sincronizadas, mezcla adaptativa, DJ IA y tema de colores a tu gusto. Descarga el APK con llave fija.">
+<meta name="theme-color" content="#0b0614">
+<meta property="og:title" content="SONIQRA IA — Tu música, mezclada por IA">
+<meta property="og:description" content="Letras sincronizadas, mezcla adaptativa, DJ IA y cristal translúcido. Descarga para Android.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff8a65'/%3E%3Cstop offset='.5' stop-color='%23ff2d78'/%3E%3Cstop offset='1' stop-color='%238b46ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ctext x='50' y='78' font-size='84' font-weight='900' text-anchor='middle' fill='url(%23g)' font-family='Arial'%3ES%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0b0614;--rosa:#ff2d78;--morado:#8b46ff;--naranja:#ff8a65;--txt:#f7f2ff;--mut:#b9a8d9;--glass:rgba(255,255,255,.06);--borde:rgba(255,255,255,.12)}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden;line-height:1.55}
+a{color:inherit;text-decoration:none}
+.grad{background:linear-gradient(92deg,var(--naranja),var(--rosa) 48%,var(--morado));-webkit-background-clip:text;background-clip:text;color:transparent}
+.fondo{position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 600px at 85% -10%,rgba(139,70,255,.38),transparent 60%),radial-gradient(800px 560px at -10% 25%,rgba(255,45,120,.30),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(255,138,101,.18),transparent 60%),#0b0614}
+.orb{position:fixed;border-radius:50%;filter:blur(70px);z-index:-1;opacity:.55;animation:flota 14s ease-in-out infinite alternate}
+.orb.a{width:340px;height:340px;background:#ff2d78;top:-90px;right:-70px}
+.orb.b{width:280px;height:280px;background:#8b46ff;bottom:-80px;left:-60px;animation-delay:-6s}
+@keyframes flota{from{transform:translateY(0)}to{transform:translateY(46px)}}
+nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:18px;padding:14px 22px;backdrop-filter:blur(16px);background:rgba(11,6,20,.55);border-bottom:1px solid var(--borde)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.06em}
+.logo .s{font-size:34px;line-height:1}
+nav .links{margin-left:auto;display:flex;gap:18px;font-size:15px;color:var(--mut)}
+nav .links a:hover{color:#fff}
+.btn{display:inline-block;padding:14px 28px;border-radius:999px;font-weight:800;background:linear-gradient(92deg,var(--naranja),var(--rosa) 50%,var(--morado));color:#fff;box-shadow:0 10px 34px rgba(255,45,120,.45);transition:transform .18s}
+.btn:hover{transform:translateY(-2px) scale(1.02)}
+.btn.ghost{background:var(--glass);border:1px solid var(--borde);box-shadow:none}
+.btn.small{padding:10px 20px}
+.hero{max-width:1180px;margin:0 auto;padding:72px 22px 40px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.pill{display:inline-block;padding:7px 16px;border:1px solid var(--borde);border-radius:999px;background:var(--glass);font-size:13px;font-weight:700;color:var(--mut)}
+h1{font-size:clamp(46px,7.5vw,86px);line-height:1.02;font-weight:900;letter-spacing:-.02em;margin:20px 0 18px}
+.sub{font-size:clamp(17px,2.2vw,21px);color:var(--mut);max-width:540px}
+.cta{display:flex;gap:14px;flex-wrap:wrap;margin:32px 0 14px}
+.nota{font-size:14px;color:var(--mut)}
+.stats{display:flex;gap:34px;margin-top:36px;flex-wrap:wrap}
+.stats b{font-size:26px;display:block}
+.stats span{font-size:13px;color:var(--mut)}
+/* Teléfono CSS */
+.fono-wrap{display:flex;justify-content:center;perspective:1200px}
+.fono{width:min(310px,84vw);aspect-ratio:9/19.2;border-radius:46px;padding:12px;background:linear-gradient(160deg,#2a1b45,#120826);border:1px solid rgba(255,255,255,.22);box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 80px rgba(255,45,120,.28);transform:rotateY(-9deg) rotateX(3deg);animation:tilt 9s ease-in-out infinite alternate}
+@keyframes tilt{from{transform:rotateY(-11deg) rotateX(3deg) translateY(0)}to{transform:rotateY(-5deg) rotateX(1deg) translateY(-12px)}}
+.pantalla{height:100%;border-radius:36px;overflow:hidden;background:radial-gradient(420px 320px at 90% 0%,rgba(255,45,120,.5),transparent 60%),radial-gradient(380px 300px at 0% 100%,rgba(139,70,255,.5),transparent 60%),#140a26;padding:20px 16px;display:flex;flex-direction:column;gap:13px}
+.pantalla .saludo{font-size:13px;color:var(--mut);font-weight:700}
+.pantalla .saludo b{color:#fff}
+.pantalla h3{font-size:25px;font-weight:900}
+.chips{display:flex;gap:7px}
+.chip{padding:6px 13px;border-radius:999px;background:rgba(255,255,255,.09);font-size:12px;font-weight:700}
+.chip.on{background:linear-gradient(92deg,var(--rosa),var(--morado))}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tarjeta{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);border-radius:15px;padding:8px;font-size:12px;font-weight:700;line-height:1.25}
+.portada{width:38px;height:38px;border-radius:10px;flex:none}
+.p1{background:linear-gradient(135deg,#ff8a65,#ff2d78)}.p2{background:linear-gradient(135deg,#8b46ff,#38bdf8)}.p3{background:linear-gradient(135deg,#facc15,#ff8a65)}.p4{background:linear-gradient(135deg,#22d3ee,#8b46ff)}.p5{background:linear-gradient(135deg,#ff2d78,#8b46ff)}.p6{background:linear-gradient(135deg,#34d399,#38bdf8)}
+.letra{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:14px;font-size:14px}
+.letra .off{color:rgba(247,242,255,.38);font-weight:600}
+.letra .on{font-weight:900;text-shadow:0 0 18px rgba(255,45,120,.9)}
+.mini{margin-top:auto;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:11px;display:flex;align-items:center;gap:11px;backdrop-filter:blur(10px)}
+.mini .portada{width:46px;height:46px;border-radius:13px}
+.mini b{font-size:14px;display:block;line-height:1.2}
+.mini span{font-size:12px;color:var(--mut)}
+.play{margin-left:auto;width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--rosa),var(--morado));display:grid;place-items:center;font-size:17px;flex:none;box-shadow:0 8px 22px rgba(255,45,120,.55)}
+.barra{height:4px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.barra i{display:block;height:100%;width:64%;background:linear-gradient(90deg,var(--naranja),var(--rosa),var(--morado))}
+/* Secciones */
+section{max-width:1180px;margin:0 auto;padding:70px 22px 10px}
+.kicker{font-weight:900;letter-spacing:.18em;font-size:13px;text-transform:uppercase}
+h2{font-size:clamp(32px,4.6vw,52px);font-weight:900;letter-spacing:-.02em;margin:12px 0 14px}
+.lead{color:var(--mut);font-size:18px;max-width:680px}
+.carrusel{display:flex;gap:18px;overflow-x:auto;padding:34px 4px 22px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.slide{scroll-snap-align:start;flex:0 0 min(340px,84vw);border-radius:26px;padding:28px;min-height:300px;border:1px solid var(--borde);display:flex;flex-direction:column;justify-content:flex-end;gap:8px;position:relative;overflow:hidden}
+.slide h3{font-size:25px;font-weight:900}
+.slide p{color:rgba(247,242,255,.82)}
+.slide .icono{position:absolute;top:22px;left:24px;font-size:44px;font-weight:900}
+.s1{background:radial-gradient(420px 300px at 100% 0%,rgba(255,138,101,.75),transparent 60%),linear-gradient(160deg,#3b0f2e,#160826)}
+.s2{background:radial-gradient(420px 300px at 100% 0%,rgba(56,189,248,.65),transparent 60%),linear-gradient(160deg,#1d1145,#0d0620)}
+.s3{background:radial-gradient(420px 300px at 100% 0%,rgba(255,45,120,.75),transparent 60%),linear-gradient(160deg,#2a0a33,#120826)}
+.s4{background:radial-gradient(420px 300px at 100% 0%,rgba(52,211,153,.6),transparent 60%),linear-gradient(160deg,#0c2b2e,#0d0620)}
+.s5{background:radial-gradient(420px 300px at 100% 0%,rgba(250,204,21,.6),transparent 60%),linear-gradient(160deg,#33200a,#160826)}
+.funciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;padding:36px 0 10px}
+.carta{background:var(--glass);border:1px solid var(--borde);border-radius:24px;padding:28px;backdrop-filter:blur(12px);transition:transform .2s,border-color .2s}
+.carta:hover{transform:translateY(-5px);border-color:rgba(255,45,120,.55)}
+.carta .icono{font-size:36px;font-weight:900}
+.carta h3{font-size:21px;margin:14px 0 8px}
+.carta p{color:var(--mut)}
+.paleta{display:flex;gap:10px;margin-top:18px}
+.paleta i{width:34px;height:34px;border-radius:50%}
+.descarga{margin:70px auto 0;max-width:1180px;padding:0 22px}
+.caja{border-radius:34px;padding:56px 30px;text-align:center;border:1px solid var(--borde);background:radial-gradient(700px 380px at 50% -20%,rgba(255,45,120,.45),transparent 62%),radial-gradient(600px 340px at 90% 120%,rgba(139,70,255,.45),transparent 62%),rgba(255,255,255,.04)}
+.caja .s{font-size:76px;font-weight:900;line-height:1}
+footer{max-width:1180px;margin:0 auto;padding:56px 22px 44px;color:var(--mut);font-size:14px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--borde);margin-top:70px}
+@media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:46px}.fono-wrap{order:2}nav .links{display:none}}
+</style>
+</head>
+<body>
+<div class="fondo"></div><div class="orb a"></div><div class="orb b"></div>
+<nav>
+  <a class="logo" href="#"><span class="s grad">S</span> SONIQRA&nbsp;IA</a>
+  <div class="links"><a href="#funciones">Funciones</a><a href="#descubrir">Descubrir</a><a href="https://github.com/Guillermo2Gamer/SONIQRA_IA-G2G">GitHub</a></div>
+  <a class="btn small" style="margin-left:auto" href="descarga/descargar.html">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div>
+    <span class="pill">Android · Cristal translúcido · En español</span>
+    <h1>Tu música,<br><span class="grad">mezclada por IA.</span></h1>
+    <p class="sub">SONIQRA IA suena a tu ritmo: letras que brillan al compás, mezclas que empalman solas y un DJ que aprende de lo que escuchas. Todo en una interfaz de vidrio con tu color.</p>
+    <div class="cta">
+      <a class="btn" href="descarga/descargar.html">⬇ Descargar APK</a>
+      <a class="btn ghost" href="#funciones">Ver funciones</a>
+    </div>
+    <p class="nota">Llave fija: actualiza encima sin desinstalar ni perder tus datos.</p>
+    <div class="stats">
+      <div><b class="grad">DJ IA</b><span>mezcla a tu ritmo</span></div>
+      <div><b class="grad">Letras</b><span>sincronizadas y neón</span></div>
+      <div><b class="grad">Tu color</b><span>paleta libre, sin límites</span></div>
+    </div>
+  </div>
+  <div class="fono-wrap"><div class="fono"><div class="pantalla">
+    <div class="saludo"><span class="grad" style="font-weight:900;font-size:18px">S</span>&nbsp; Buenas noches, <b>Guille</b></div>
+    <h3>Escuchar ahora</h3>
+    <div class="chips"><span class="chip on">Todo</span><span class="chip">Música</span><span class="chip">Podcasts</span><span class="chip">DJ IA</span></div>
+    <div class="grid">
+      <div class="tarjeta"><i class="portada p1"></i>Música que me gusta</div>
+      <div class="tarjeta"><i class="portada p2"></i>Mix de temas escuchados</div>
+      <div class="tarjeta"><i class="portada p3"></i>Descubrimiento diario</div>
+      <div class="tarjeta"><i class="portada p4"></i>Mezcla adaptativa</div>
+      <div class="tarjeta"><i class="portada p5"></i>Tus playlists</div>
+      <div class="tarjeta"><i class="portada p6"></i>Sonidos de Shorts</div>
+    </div>
+    <div class="letra"><div class="off">y la noche nos encontró…</div><div class="on">cantando a todo pulmón ♪</div><div class="off">sin prisa, a tu ritmo…</div></div>
+    <div class="mini"><i class="portada p5"></i><div><b>Tu mezcla de hoy</b><span>DJ IA · empalme al ritmo</span></div><div class="play">▶</div></div>
+    <div class="barra"><i></i></div>
+  </div></div></div>
+</header>
+
+<section id="descubrir">
+  <p class="kicker grad">Descubre</p>
+  <h2>Hecha para escucharse<br>y para verse.</h2>
+  <p class="lead">Portadas pequeñas, letras gruesas que se leen de verdad y vidrio translúcido sobre tu música. Desliza y mira todo lo que trae.</p>
+  <div class="carrusel">
+    <article class="slide s1"><div class="icono grad">♪</div><h3>Letras sincronizadas</h3><p>Cada verso se ilumina justo cuando suena, con brillo neón en tu color.</p></article>
+    <article class="slide s2"><div class="icono grad">≋</div><h3>Mezcla adaptativa</h3><p>Detecta ritmo y voces para empalmar canciones sin cortes feos.</p></article>
+    <article class="slide s3"><div class="icono grad">S</div><h3>DJ IA</h3><p>Una vista propia que arma la mezcla según tu momento y tu gusto.</p></article>
+    <article class="slide s4"><div class="icono grad">◉</div><h3>Tema a tu color</h3><p>Paleta completa: elige cualquier color y el vidrio se tiñe con él.</p></article>
+    <article class="slide s5"><div class="icono grad">▦</div><h3>Horizontal de verdad</h3><p>Barra lateral tipo escritorio y reproductor completo sin letras cortadas.</p></article>
+  </div>
+</section>
+
+<section id="funciones">
+  <p class="kicker grad">Funciones</p>
+  <h2>Todo lo que amas,<br><span class="grad">en tu idioma.</span></h2>
+  <div class="funciones">
+    <article class="carta"><div class="icono grad">♪</div><h3>Letras que se leen</h3><p>Tipografía gruesa con neón suave, títulos completos y nada cortado, en vertical y horizontal.</p></article>
+    <article class="carta"><div class="icono grad">≋</div><h3>Mezcla adaptativa</h3><p>Crossfade inteligente que usa el chip de IA de tu teléfono para mezclar más rápido y gastar menos batería.</p></article>
+    <article class="carta"><div class="icono grad">S</div><h3>DJ IA</h3><p>Toca un chip y entra a tu cabina: selecciones listas para mezclar sin parar la fiesta.</p></article>
+    <article class="carta"><div class="icono grad">◉</div><h3>Paleta libre</h3><p>Color, intensidad y brillo a tu gusto. Nada de colores predeterminados que no te quedan.<span class="paleta"><i style="background:#1ed760"></i><i style="background:#ff2d78"></i><i style="background:#8b46ff"></i><i style="background:#38bdf8"></i><i style="background:conic-gradient(#ff8a65,#ff2d78,#8b46ff,#38bdf8,#1ed760,#facc15,#ff8a65)"></i></span></p></article>
+    <article class="carta"><div class="icono grad">▦</div><h3>Inicio que filtra</h3><p>Todo, Música, Podcasts y DJ IA cambian el contenido de verdad. Nada de botones muertos.</p></article>
+    <article class="carta"><div class="icono grad">⬇</div><h3>Actualiza encima</h3><p>APK con llave fija: cada versión se instala sobre la anterior, sin desinstalar y sin perder tu sesión.</p></article>
+  </div>
+</section>
+
+<div class="descarga"><div class="caja">
+  <div class="s grad">S</div>
+  <h2>Lleva SONIQRA IA contigo</h2>
+  <p class="lead" style="margin:0 auto 28px">Descarga directa para Android, verificada con huella SHA-256. La primera vez desinstala la versión anterior; de ahí en adelante, instala encima.</p>
+  <a class="btn" href="descarga/descargar.html">⬇ Descargar APK · llave fija</a>
+</div></div>
+
+<footer>
+  <span><b class="grad">S</b> SONIQRA IA — sonido inteligente que se adapta a tu ritmo.</span>
+  <span>Basado en Orchard, código abierto bajo licencia AGPL-3.0. <a href="https://github.com/Guillermo2Gamer/SONIQRA_IA-G2G" style="text-decoration:underline">Ver código</a></span>
+</footer>
+</body>
+</html>
