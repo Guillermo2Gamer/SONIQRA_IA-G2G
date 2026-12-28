@@ -312,34 +312,55 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
     suspend fun fetchHomeSectionItems(browseId: String, params: String = "") = homeFeed.sectionItems(browseId, params)
 
     /** Real podcast suggestions from catalog search, for the Podcasts chip. */
-    /** YouTube video suggestions for the Videos mode (Koda-style switch, SONIQRA UI). */
-    suspend fun videoSuggestions(): List<CatalogItem> {
-        val found = mutableListOf<dev.sfg.orchard.mobile.model.Track>()
-        for (query in listOf("official music video", "music video", "video oficial")) {
-            if (found.size >= 20) break
-            runCatching { graph.catalogRouter.search(query) }.getOrNull()?.let { r ->
-                // Real videos first (OMV/UGC or the search videos shelf), audio last.
-                found += r.videos
-                found += r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() }
-                if (found.isEmpty()) found += r.tracks
+    /**
+     * Normal YouTube feed (Koda-style space): the account's subscriptions
+     * first, then home suggestions. Falls back to catalog music videos only
+     * when normal YouTube returns nothing (offline / signed out guest wall).
+     */
+    suspend fun videoSuggestions(): dev.sfg.orchard.mobile.ui.screens.VideoFeed {
+        val subscriptions = runCatching { graph.youtubeNormal.subscriptions() }
+            .getOrDefault(emptyList())
+        var home = runCatching { graph.youtubeNormal.home() }.getOrDefault(emptyList())
+        if (home.isEmpty() && subscriptions.isEmpty()) {
+            val found = mutableListOf<dev.sfg.orchard.mobile.model.Track>()
+            for (query in listOf("official music video", "music video")) {
+                if (found.size >= 20) break
+                runCatching { graph.catalogRouter.search(query) }.getOrNull()?.let { r ->
+                    found += r.videos
+                    found += r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() }
+                }
             }
+            home = found.distinctBy { it.musicVideoId.ifBlank { it.id } }
+                .take(24).map { CatalogItem.Song(it) }
         }
-        return found.distinctBy { it.musicVideoId.ifBlank { it.id } }
-            .take(24).map { CatalogItem.Song(it) }
+        val subIds = subscriptions.map { it.stableId }.toSet()
+        return dev.sfg.orchard.mobile.ui.screens.VideoFeed(
+            subscriptions = subscriptions,
+            home = home.filter { it.stableId !in subIds },
+        )
     }
 
     suspend fun searchVideos(query: String): dev.sfg.orchard.mobile.ui.screens.VideoSearch {
         val q = query.trim()
         if (q.isBlank()) return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
+        // Normal YouTube search first: real videos and channels, not only music.
+        val (channels, videos) = runCatching { graph.youtubeNormal.search(q) }
+            .getOrDefault(emptyList<CatalogItem>() to emptyList())
+        if (videos.isNotEmpty() || channels.isNotEmpty()) {
+            return dev.sfg.orchard.mobile.ui.screens.VideoSearch(
+                channels = channels,
+                videos = videos,
+            )
+        }
         val r = runCatching { graph.catalogRouter.search(q) }.getOrNull()
             ?: return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
-        val videos = (r.videos + r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() })
+        val fallback = (r.videos + r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() })
             .ifEmpty { r.tracks }
             .distinctBy { it.musicVideoId.ifBlank { it.id } }.take(24)
             .map { CatalogItem.Song(it) }
         return dev.sfg.orchard.mobile.ui.screens.VideoSearch(
             channels = r.artists.distinctBy { it.id }.take(10).map { CatalogItem.Performer(it) },
-            videos = videos,
+            videos = fallback,
         )
     }
 

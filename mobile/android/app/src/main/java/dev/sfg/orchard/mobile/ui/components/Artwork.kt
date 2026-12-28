@@ -86,9 +86,10 @@ fun RemoteArtwork(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
+    pixels: Int = 540,
 ) {
     val context = LocalContext.current
-    val source = remember(url) { highResolutionArtworkUrl(url) }
+    val source = remember(url, pixels) { highResolutionArtworkUrl(url, pixels) }
     Box(modifier.background(OrchardColors.Bark), contentAlignment = Alignment.Center) {
         OrchardMark(Modifier.fillMaxSize(0.48f))
         if (source.isNotBlank()) {
@@ -105,7 +106,7 @@ fun RemoteArtwork(
 
 private fun artworkRequest(context: android.content.Context, url: String): ImageRequest = ImageRequest.Builder(context)
     .data(url)
-    .crossfade(150)
+    .crossfade(380)
     .build()
 
 
@@ -361,11 +362,13 @@ fun ArtworkTile(
     modifier: Modifier = Modifier,
     radius: Int = 14,
     alignment: Alignment = Alignment.Center,
+    pixels: Int = 540,
 ) {
     RemoteArtwork(
         url = url,
         description = description,
         modifier = modifier.clip(RoundedCornerShape(radius.dp)),
         alignment = alignment,
+        pixels = pixels,
     )
 }
