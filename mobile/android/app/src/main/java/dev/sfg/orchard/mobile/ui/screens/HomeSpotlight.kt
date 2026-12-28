@@ -138,7 +138,7 @@ internal fun HomeSectionTitle(
                     if (onClick != null && onPlayAllClick == null && actionLabel == null) {
                         Icon(
                             Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = "See all",
+                            contentDescription = "Ver todo",
                             tint = CanopyColors.Muted,
                             modifier = Modifier.size(26.dp),
                         )
@@ -188,10 +188,10 @@ internal fun DiscoverCarousel(
         val state = rememberCarouselState { entries.size }
         HorizontalMultiBrowseCarousel(
             state = state,
-            preferredItemWidth = 280.dp,
+            preferredItemWidth = 190.dp,
             itemSpacing = 10.dp,
             contentPadding = PaddingValues(horizontal = HomeGutter),
-            modifier = Modifier.fillMaxWidth().height(232.dp),
+            modifier = Modifier.fillMaxWidth().height(168.dp),
         ) { index ->
             val entry = entries[index]
             DiscoverCard(
@@ -217,7 +217,7 @@ private fun DiscoverCard(
         ArtworkTile(entry.item.artworkUrl, entry.item.title, Modifier.fillMaxSize(), 0)
 
         // Collapsed neighbours stay pure artwork; text only fits the focused card.
-        if (maxWidth > 200.dp) {
+        if (maxWidth > 140.dp) {
             // Scrim only the foot so the cover art keeps its colour.
             Box(
                 Modifier.fillMaxSize().background(
@@ -228,7 +228,7 @@ private fun DiscoverCard(
                 )
             )
             Column(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp),
             ) {
                 Text(
                     text = entry.caption.uppercase(),
@@ -241,14 +241,14 @@ private fun DiscoverCard(
                     text = entry.item.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = catalogSubtitle(entry.item),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.75f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

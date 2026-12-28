@@ -34,6 +34,10 @@ import dev.sfg.orchard.mobile.model.CatalogItem
 import dev.sfg.orchard.mobile.model.LoadState
 import dev.sfg.orchard.mobile.ui.components.HomeSectionShimmer
 import dev.sfg.orchard.mobile.ui.screens.HomeData
+import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter
+import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState
+import dev.sfg.orchard.mobile.ui.screens.isPodcastItem
+import dev.sfg.orchard.mobile.ui.screens.itemMatchesHomeFilter
 import dev.sfg.orchard.mobile.ui.screens.HomeSectionSheet
 import dev.sfg.orchard.mobile.ui.scroll.OrchardLazyColumn as LazyColumn
 
@@ -70,7 +74,10 @@ fun FoldableHomeScreen(data: HomeData) {
     val actions = data.actions
     val offline = data.offline
     val openCatalogItem: (CatalogItem) -> Unit = data::open
-    val picks = remember(data.sections, data.playlists) { topPicks(data) }
+    val homeFilter = SoniqraHomeFilterState.current
+    val picks = remember(data.sections, data.playlists, homeFilter) {
+        topPicks(data).filter { itemMatchesHomeFilter(it.item, homeFilter) }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val available = maxWidth
@@ -98,13 +105,38 @@ fun FoldableHomeScreen(data: HomeData) {
                 item { HomeSectionShimmer(title = "Cargando...") }
             }
 
+            if (homeFilter == SoniqraHomeFilter.DJ_IA) {
+                val djSongs = data.topSongs.map { CatalogItem.Song(it) }
+                if (djSongs.isNotEmpty()) {
+                    foldableSongShelf("DJ IA · Mezcla para ti", djSongs, available, data.seeAll("DJ IA", djSongs), openCatalogItem)
+                }
+            }
+            if (homeFilter == SoniqraHomeFilter.PODCASTS &&
+                data.sections.none { section -> section.items.any { isPodcastItem(it, section.title) } } &&
+                data.playlists.none { isPodcastItem(it) }
+            ) {
+                item {
+                    dev.sfg.orchard.mobile.ui.components.MessagePanel(
+                        "Sin podcasts todavía",
+                        "Aquí solo salen podcasts. Busca uno y guárdalo para verlo en esta vista.",
+                        "Buscar podcasts",
+                        actions.search,
+                    )
+                }
+            }
+
             data.layout.forEach { config ->
                 if (!config.enabled) return@forEach
+                if (homeFilter == SoniqraHomeFilter.DJ_IA) return@forEach
+                if (homeFilter == SoniqraHomeFilter.PODCASTS &&
+                    config.section != BuiltInHomeSection.YOUR_PLAYLISTS &&
+                    config.section != BuiltInHomeSection.RECOMMENDATIONS
+                ) return@forEach
 
                 when (config.section) {
                     BuiltInHomeSection.YOUR_PLAYLISTS -> {
                         if (offline) return@forEach
-                        val items = data.playlists.filter { it.playlist.trackCount != 0 }
+                        val items = data.playlists.filter { it.playlist.trackCount != 0 && itemMatchesHomeFilter(it, homeFilter) }
                         if (items.isNotEmpty()) {
                             foldableRail("Tus playlists", items, data.seeAll("Tus playlists", items), openCatalogItem)
                         }
@@ -112,7 +144,7 @@ fun FoldableHomeScreen(data: HomeData) {
 
                     BuiltInHomeSection.SUBSCRIBED_ARTISTS -> {
                         if (offline) return@forEach
-                        val items = data.artists
+                        val items = data.artists.filter { itemMatchesHomeFilter(it, homeFilter) }
                         if (items.isNotEmpty()) {
                             foldableRail("Sigue escuchando", items, data.seeAll("Sigue escuchando", items), openCatalogItem)
                         }
@@ -129,13 +161,16 @@ fun FoldableHomeScreen(data: HomeData) {
                     BuiltInHomeSection.RECOMMENDATIONS -> {
                         if (offline) return@forEach
                         data.sections.forEach { section ->
-                            if (section.items.isEmpty()) return@forEach
-                            val seeAll = data.seeAll(section.title, section.items, section.browseId, section.params)
-                            val songs = section.items.filterIsInstance<CatalogItem.Song>()
-                            if (songs.size == section.items.size) {
+                            val sectionItems = section.items.filter {
+                                itemMatchesHomeFilter(it, homeFilter, section.title)
+                            }
+                            if (sectionItems.isEmpty()) return@forEach
+                            val seeAll = data.seeAll(section.title, sectionItems, section.browseId, section.params)
+                            val songs = sectionItems.filterIsInstance<CatalogItem.Song>()
+                            if (songs.size == sectionItems.size) {
                                 foldableSongShelf(section.title, songs, available, seeAll, openCatalogItem, sectionKey = section.id)
                             } else {
-                                foldableRail(section.title, section.items, seeAll, openCatalogItem, sectionKey = section.id)
+                                foldableRail(section.title, sectionItems, seeAll, openCatalogItem, sectionKey = section.id)
                             }
                         }
                     }

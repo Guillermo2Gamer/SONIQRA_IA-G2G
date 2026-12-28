@@ -63,6 +63,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.sfg.orchard.mobile.auth.AuthState
+import dev.sfg.orchard.mobile.model.CatalogItem
 import dev.sfg.orchard.mobile.ui.motion.bounceClickable
 import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.components.ArtworkTile
@@ -136,19 +137,20 @@ internal fun GlassHomeHeader(
 /** Spotify-style filter chips in FENORA glass. */
 @Composable
 internal fun SoniqraHomeChips() {
-    var selected by remember { androidx.compose.runtime.mutableStateOf("Todo") }
+    val selected = SoniqraHomeFilterState.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf("Todo", "Música", "Podcasts", "DJ IA").forEach { label ->
-            val active = selected == label
+        SoniqraHomeFilter.entries.forEach { filter ->
+            val label = filter.label
+            val active = selected == filter
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (active) LocalAccent.current else Color.White.copy(alpha = 0.10f))
                     .border(1.dp, if (active) Color.Transparent else Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
-                    .clickable { selected = label }
+                    .clickable { SoniqraHomeFilterState.current = filter }
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
                 Text(
@@ -235,4 +237,30 @@ internal fun HomeSectionHeader(
     onSeeAll: (() -> Unit)? = null,
 ) {
     HomeSectionTitle(title = title, label = subtitle?.ifBlank { null }, onClick = onSeeAll, showDivider = false)
+}
+
+/** Home filter chips; shared so the horizontal sidebar DJ IA entry lands on the same view. */
+internal enum class SoniqraHomeFilter(val label: String) {
+    TODO("Todo"), MUSICA("Música"), PODCASTS("Podcasts"), DJ_IA("DJ IA")
+}
+
+internal object SoniqraHomeFilterState {
+    var current by androidx.compose.runtime.mutableStateOf(SoniqraHomeFilter.TODO)
+}
+
+/** Podcast detection from the words YouTube Music itself puts on the item or its shelf. */
+internal fun isPodcastItem(item: CatalogItem, sectionTitle: String = ""): Boolean {
+    val text = (item.title + " " + catalogSubtitle(item) + " " + sectionTitle).lowercase()
+    return "podcast" in text || "episodio" in text || "episode" in text
+}
+
+internal fun itemMatchesHomeFilter(
+    item: CatalogItem,
+    filter: SoniqraHomeFilter,
+    sectionTitle: String = "",
+): Boolean = when (filter) {
+    SoniqraHomeFilter.TODO -> true
+    SoniqraHomeFilter.MUSICA -> !isPodcastItem(item, sectionTitle)
+    SoniqraHomeFilter.PODCASTS -> isPodcastItem(item, sectionTitle)
+    SoniqraHomeFilter.DJ_IA -> false
 }

@@ -75,6 +75,7 @@ fun HomeScreen(data: HomeData) {
     val offline = data.offline
     val spotlight = data.spotlight
     val downloadedTracks = data.downloadedTracks
+    val homeFilter = SoniqraHomeFilterState.current
 
     // Card style shared by several rails.
     val collectionCard: @Composable (CatalogItem) -> Unit = { item ->
@@ -120,7 +121,7 @@ fun HomeScreen(data: HomeData) {
             }
 
             // Spotify-style compact recents grid in FENORA glass.
-            val recents = (data.playlists + data.artists).take(8)
+            val recents = (data.playlists + data.artists).filter { itemMatchesHomeFilter(it, homeFilter) }.take(8)
             if (recents.isNotEmpty()) {
                 item {
                     Column(
@@ -131,13 +132,12 @@ fun HomeScreen(data: HomeData) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 rowItems.forEach { item ->
                                     Surface(
-                                        color = Color.White.copy(alpha = 0.10f),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                                        color = Color.White.copy(alpha = 0.08f),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f).clickable { data.open(item) },
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            ArtworkTile(item.artworkUrl, item.title, Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)), 12)
+                                            ArtworkTile(item.artworkUrl, item.title, Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)), 12)
                                             Text(
                                                 item.title,
                                                 color = CanopyColors.Text,
@@ -157,12 +157,13 @@ fun HomeScreen(data: HomeData) {
                 }
             }
 
-            if (!offline && spotlight.isNotEmpty()) {
+            val visibleSpotlight = spotlight.filter { itemMatchesHomeFilter(it.item, homeFilter) }
+            if (!offline && visibleSpotlight.isNotEmpty()) {
                 item {
                     DiscoverCarousel(
                         title = "Tu descubrimiento diario",
-                        entries = spotlight,
-                        onPlayAll = { data.play(spotlight.first().item) },
+                        entries = visibleSpotlight,
+                        onPlayAll = { data.play(visibleSpotlight.first().item) },
                         onClick = { item ->
                             val mix = actions.startMix
                             if (item is CatalogItem.Song && mix != null) mix(item.track) else data.open(item)
@@ -178,13 +179,53 @@ fun HomeScreen(data: HomeData) {
                 }
             }
 
+            if (homeFilter == SoniqraHomeFilter.DJ_IA) {
+                val djTracks = data.quickPicks.ifEmpty { data.topSongs }
+                item {
+                    MessagePanel(
+                        "DJ IA",
+                        "Tu mezcla inteligente: elige una canción y SONIQRA sigue mezclando por ti, sin pausas feas.",
+                        if (djTracks.isNotEmpty()) "Iniciar mezcla" else "Buscar música",
+                        if (djTracks.isNotEmpty()) {
+                            { (actions.startMix ?: actions.play)(djTracks.first()) }
+                        } else actions.search,
+                    )
+                }
+                if (djTracks.isNotEmpty()) {
+                    homeQuickPicks(
+                        djTracks,
+                        data.seeAll("Mezcla DJ IA", djTracks.map { CatalogItem.Song(it) }),
+                        row = quickPickRow,
+                    )
+                }
+            }
+            if (homeFilter == SoniqraHomeFilter.PODCASTS &&
+                recents.isEmpty() && visibleSpotlight.isEmpty() &&
+                data.sections.none { section -> section.items.any { isPodcastItem(it, section.title) } } &&
+                data.playlists.none { isPodcastItem(it) }
+            ) {
+                item {
+                    MessagePanel(
+                        "Sin podcasts todavía",
+                        "Aquí solo salen podcasts. Busca uno y guárdalo para verlo en esta vista.",
+                        "Buscar podcasts",
+                        actions.search,
+                    )
+                }
+            }
+
             data.layout.forEach { config ->
                 if (!config.enabled) return@forEach
+                if (homeFilter == SoniqraHomeFilter.DJ_IA) return@forEach
+                if (homeFilter == SoniqraHomeFilter.PODCASTS &&
+                    config.section != BuiltInHomeSection.YOUR_PLAYLISTS &&
+                    config.section != BuiltInHomeSection.RECOMMENDATIONS
+                ) return@forEach
 
                 when (config.section) {
                     BuiltInHomeSection.YOUR_PLAYLISTS -> {
                         if (offline) return@forEach
-                        val playlistItems = data.playlists
+                        val playlistItems = data.playlists.filter { itemMatchesHomeFilter(it, homeFilter) }
                         if (playlistItems.isNotEmpty()) {
                             val openAll = data.seeAll("Tus playlists", playlistItems)
                             homeRail(
@@ -196,7 +237,7 @@ fun HomeScreen(data: HomeData) {
                     }
                     BuiltInHomeSection.SUBSCRIBED_ARTISTS -> {
                         if (offline) return@forEach
-                        val artistItems = data.artists
+                        val artistItems = data.artists.filter { itemMatchesHomeFilter(it, homeFilter) }
                         if (artistItems.isNotEmpty()) {
                             homeRail(
                                 "Sigue escuchando", artistItems, "art", data.seeAll("Sigue escuchando", artistItems),
@@ -206,7 +247,7 @@ fun HomeScreen(data: HomeData) {
                     }
                     BuiltInHomeSection.TOP_SONGS -> {
                         if (offline) return@forEach
-                        val picks = data.quickPicks
+                        val picks = if (homeFilter == SoniqraHomeFilter.MUSICA || homeFilter == SoniqraHomeFilter.TODO) data.quickPicks else emptyList()
                         if (picks.size >= QUICK_PICKS_PER_PAGE) {
                             homeQuickPicks(
                                 picks,
@@ -220,9 +261,13 @@ fun HomeScreen(data: HomeData) {
                         when (val state = data.state) {
                             is LoadState.Content -> {
                                 state.value.forEach { section ->
+                                    val sectionItems = section.items.filter {
+                                        itemMatchesHomeFilter(it, homeFilter, section.title)
+                                    }
+                                    if (sectionItems.isEmpty()) return@forEach
                                     homeRail(
-                                        section.title, section.items, section.id,
-                                        data.seeAll(section.title, section.items, section.browseId, section.params),
+                                        section.title, sectionItems, section.id,
+                                        data.seeAll(section.title, sectionItems, section.browseId, section.params),
                                         sectionKey = section.id,
                                         card = collectionCard,
                                     )
@@ -280,11 +325,11 @@ fun HomeScreen(data: HomeData) {
                                 MessagePanel(
                                     title = "Sin música descargada",
                                     message = if (data.loadError != null) {
-                                        "Inicio could not load. Try again, or download tracks to listen without it."
+                                        "Inicio no pudo cargar. Inténtalo otra vez o descarga canciones para escuchar sin internet."
                                     } else {
-                                        "You are currently offline. Connect to the internet to stream music, or download tracks to listen offline."
+                                        "Estás sin internet. Conéctate para escuchar música o descarga canciones para oírlas sin conexión."
                                     },
-                                    actionLabel = if (data.loadError != null) "Try again" else "Try reconnecting",
+                                    actionLabel = if (data.loadError != null) "Intentar otra vez" else "Reconectar",
                                     onAction = actions.refresh,
                                 )
                             }

@@ -75,8 +75,7 @@ internal fun GlassRecentlyPlayedCard(
     onClick: () -> Unit,
 ) {
     Surface(
-        color = Color.White.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+        color = Color.White.copy(alpha = 0.08f),
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.width(HomeCardWidth).bounceClickable(pressedScale = 0.93f, onClick = onClick),
     ) {
@@ -94,18 +93,18 @@ internal fun GlassRecentlyPlayedCard(
             text = item.title,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontSize = 13.sp,
                 letterSpacing = (-0.2).sp,
             ),
             color = CanopyColors.Text,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = catalogSubtitle(item),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
             color = CanopyColors.Muted,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -138,7 +137,7 @@ internal fun CircularArtistCard(item: CatalogItem, onClick: () -> Unit) {
                 fontSize = 13.sp,
             ),
             color = CanopyColors.Text,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
@@ -150,7 +149,7 @@ internal fun CircularArtistCard(item: CatalogItem, onClick: () -> Unit) {
                 fontWeight = FontWeight.Medium,
             ),
             color = CanopyColors.Muted,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
