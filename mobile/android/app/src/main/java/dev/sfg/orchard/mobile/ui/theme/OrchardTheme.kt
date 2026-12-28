@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -80,9 +82,13 @@ private val InterFontFamily = FontFamily(
 )
 
 /** Expressive typography scale inspired by SimpMusic. */
-private val OrchardTypography = Typography(
+private fun soniqraTypography(accent: Color): Typography {
+    // Neon glow in the colour Guille picked, kept soft so letters stay readable.
+    val neonGlow = Shadow(color = accent.copy(alpha = 0.45f), offset = Offset.Zero, blurRadius = 5f)
+    return Typography(
     displayLarge = TextStyle(
         fontFamily = InterFontFamily,
+        shadow = neonGlow,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
@@ -91,6 +97,7 @@ private val OrchardTypography = Typography(
     ),
     headlineLarge = TextStyle(
         fontFamily = InterFontFamily,
+        shadow = neonGlow,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
@@ -99,72 +106,83 @@ private val OrchardTypography = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         color = CanopyColors.Text,
     ),
     titleLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
         color = CanopyColors.Text,
     ),
     titleMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
         color = CanopyColors.Text,
     ),
     titleSmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         color = CanopyColors.Text,
     ),
     bodyLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 22.sp,
         color = CanopyColors.Text,
     ),
     bodyMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        color = CanopyColors.Muted,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = CanopyColors.MutedStrong,
     ),
     bodySmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        color = CanopyColors.Muted,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        color = CanopyColors.MutedStrong,
     ),
     labelLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         letterSpacing = 0.1.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        shadow = neonGlow,
+        fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
         letterSpacing = 0.2.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
+        shadow = neonGlow,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         letterSpacing = 0.6.sp,
     ),
-)
+    )
+}
 
 /**
  * The accent in force. Defaults to Orchard's green; becomes the wallpaper's colour when the user
@@ -198,7 +216,7 @@ fun OrchardTheme(useSystemColors: Boolean = false, themeAccentArgb: Int = 0, con
     CompositionLocalProvider(LocalAccent provides accent) {
         MaterialTheme(
             colorScheme = OrchardColorScheme.copy(primary = accent, secondary = accent),
-            typography = OrchardTypography,
+            typography = soniqraTypography(accent),
             shapes = OrchardShapes,
         ) {
             // FENORA-style glass needs colour behind the panes: a living gradient in the

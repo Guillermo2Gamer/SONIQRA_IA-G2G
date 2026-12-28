@@ -42,7 +42,7 @@ object CanopyColors {
     val RuleStrong = Color(0xFFFFFFFF).copy(alpha = 0.18f)
 
     /** Muted labels and subtitles. */
-    val Eyebrow = Color(0xFF9AA7B4)
+    val Eyebrow = Color(0xFFCBD6E2)
 
     /** Primary brand accent (vivid mint green). */
     val Accent = Color(0xFF1ED760)
@@ -53,8 +53,8 @@ object CanopyColors {
 
     /** Text colors. */
     val Text = Color(0xFFF3F5F7)
-    val Muted = Color(0xFF9AA7B4)
-    val MutedStrong = Color(0xFFC5CFD8)
+    val Muted = Color(0xFFCBD6E2)
+    val MutedStrong = Color(0xFFE2EAF2)
 
     /** Semantic colors. */
     val Favorite = Color(0xFFFF4081)

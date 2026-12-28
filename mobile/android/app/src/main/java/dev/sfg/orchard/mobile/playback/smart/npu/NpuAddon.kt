@@ -61,7 +61,7 @@ internal object NpuAddon {
         val destination = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "orchard-npu-$arch.apk")
         destination.delete()
         val request = DownloadManager.Request(release.url.toUri())
-            .setTitle("Orchard NPU support")
+            .setTitle("Soporte NPU de SONIQRA IA")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setDestinationUri(Uri.fromFile(destination))
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -74,9 +74,9 @@ internal object NpuAddon {
                     if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
                 }
                 val failure = when {
-                    status != DownloadManager.STATUS_SUCCESSFUL -> "The download did not complete."
+                    status != DownloadManager.STATUS_SUCCESSFUL -> "La descarga no se completó."
                     release.sha256.isNotBlank() && !sha256(destination).equals(release.sha256, ignoreCase = true) ->
-                        "The download did not match its checksum."
+                        "La descarga no coincidió con su comprobación de seguridad."
                     else -> null
                 }
                 if (failure != null) destination.delete() else install(context, destination)

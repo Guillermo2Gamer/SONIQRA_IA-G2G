@@ -119,17 +119,17 @@ internal fun NpuDialogHost(settings: OrchardSettings, onSettings: (OrchardSettin
 @Composable
 private fun NpuOfferDialog(brand: String, downloadMb: Long?, downloading: Boolean, onAccept: () -> Unit, onDecline: () -> Unit) {
     NpuDialog(Icons.Rounded.Memory, pulse = downloading, onDismiss = if (downloading) null else onDecline) {
-        DialogTitle("WOAH THERE!")
+        DialogTitle("¡ESPERA UN MOMENTO!")
         Spacer(Modifier.height(10.dp))
         DialogBody(
-            "Your device has a supported $brand NPU, a chip built for AI. Adaptive Mix can use it to find " +
-                "beats and vocals, so mixes are ready sooner and use less battery than on the CPU.",
+            "Tu dispositivo tiene una NPU $brand compatible, un chip creado para IA. La mezcla adaptativa puede usarlo " +
+                "para detectar el ritmo y las voces, así las mezclas están listas antes y gastan menos batería que con el procesador.",
         )
         if (downloadMb != null) {
             Spacer(Modifier.height(10.dp))
             Text(
-                if (downloading) "Descargando NPU support…" else "One-time download, about $downloadMb MB",
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                if (downloading) "Descargando soporte NPU…" else "Descarga única, unos $downloadMb MB",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 color = LocalAccent.current,
             )
         }
@@ -142,10 +142,10 @@ private fun NpuOfferDialog(brand: String, downloadMb: Long?, downloading: Boolea
             )
             return@NpuDialog
         }
-        PrimaryButton(if (downloadMb != null) "Download and enable now" else "Enable", onAccept)
+        PrimaryButton(if (downloadMb != null) "Descargar y activar ahora" else "Activar", onAccept)
         Spacer(Modifier.height(6.dp))
         TextButton(onClick = onDecline, shape = CircleShape, modifier = Modifier.fillMaxWidth().height(44.dp)) {
-            Text("Not now", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = CanopyColors.Muted)
+            Text("Ahora no", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = CanopyColors.MutedStrong)
         }
     }
 }
@@ -153,9 +153,9 @@ private fun NpuOfferDialog(brand: String, downloadMb: Long?, downloading: Boolea
 @Composable
 private fun NpuCompilingDialog(brand: String) {
     NpuDialog(Icons.Rounded.Memory, pulse = true, onDismiss = null) {
-        DialogTitle("Optimizing for your NPU")
+        DialogTitle("Optimizando para tu NPU")
         Spacer(Modifier.height(10.dp))
-        DialogBody("SONIQRA IA is preparing Adaptive Mix's models for your $brand NPU. This only happens once.")
+        DialogBody("SONIQRA IA está preparando los modelos de la mezcla adaptativa para tu NPU $brand. Esto solo pasa una vez.")
         Spacer(Modifier.height(18.dp))
         LinearProgressIndicator(
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
@@ -168,11 +168,11 @@ private fun NpuCompilingDialog(brand: String) {
 @Composable
 private fun NpuErrorDialog(message: String, onDismiss: () -> Unit) {
     NpuDialog(Icons.Rounded.ErrorOutline, pulse = false, onDismiss = onDismiss, tint = CanopyColors.Danger) {
-        DialogTitle("NPU support")
+        DialogTitle("Soporte NPU")
         Spacer(Modifier.height(10.dp))
         DialogBody(message)
         Spacer(Modifier.height(20.dp))
-        PrimaryButton("OK", onDismiss)
+        PrimaryButton("Entendido", onDismiss)
     }
 }
 
@@ -227,7 +227,7 @@ private fun DialogTitle(text: String) = Text(
 @Composable
 private fun DialogBody(text: String) = Text(
     text,
-    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
     color = CanopyColors.MutedStrong,
     textAlign = TextAlign.Center,
     modifier = Modifier.fillMaxWidth(),

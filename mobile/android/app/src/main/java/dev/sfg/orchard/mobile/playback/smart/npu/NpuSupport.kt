@@ -60,7 +60,7 @@ internal object NpuSupport {
         }
     }
 
-    /** "WOAH THERE" accepted: MediaTek turns on now; Snapdragon downloads its add-on first. */
+    /** Offer accepted: MediaTek turns on now; Snapdragon downloads its add-on first. */
     fun accept() {
         val device = state.value.device ?: return
         prefs.edit().putBoolean(PROMPT_SEEN, true).apply()
@@ -76,7 +76,7 @@ internal object NpuSupport {
         thread(name = "orchard-npu") {
             val release = NpuAddon.release(device.arch)
             if (release == null) {
-                mutable.update { it.copy(downloading = false, error = "NPU support is not available to download right now.") }
+                mutable.update { it.copy(downloading = false, error = "El soporte NPU no se puede descargar ahorita.") }
                 return@thread
             }
             NpuAddon.download(app, device.arch, release) { failure ->
@@ -190,7 +190,7 @@ internal object NpuSupport {
     private fun fail(reason: String, cache: File): Long {
         Log.w(TAG, "NPU unavailable: $reason")
         cache.deleteRecursively()
-        mutable.update { it.copy(error = "Your NPU could not run Adaptive Mix's models, so it stays on the CPU.") }
+        mutable.update { it.copy(error = "Tu NPU no pudo ejecutar los modelos de la mezcla adaptativa, así que seguirá con el procesador.") }
         return 0L
     }
 
