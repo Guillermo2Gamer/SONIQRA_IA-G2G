@@ -53,7 +53,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -114,6 +117,8 @@ fun MiniPlayer(
     /** Reports the thumbnail's place on screen so the full player can fly its cover into it. */
     onArtworkBounds: ((Rect) -> Unit)? = null,
     onClear: () -> Unit = {},
+    /** Sidebar (horizontal) mode: shows previous/next, progress and the Connect devices button. */
+    onDevices: (() -> Unit)? = null,
 ) {
     val track = playback.currentTrack ?: return
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -174,8 +179,10 @@ fun MiniPlayer(
 
     val dismissAlpha = (1f - (currentOffsetY / fullDismissPx)).coerceIn(0f, 1f)
 
+    val expanded = onDevices != null
+    val shape = if (expanded) RoundedCornerShape(20.dp) else MiniPlayerShape
     Card(
-        shape = MiniPlayerShape,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent,
         ),
@@ -185,14 +192,14 @@ fun MiniPlayer(
             .offset { IntOffset(0, currentOffsetY.roundToInt()) }
             .alpha(dismissAlpha)
             .then(dragModifier)
-            .glassPane(MiniPlayerShape, GlassTone.CHROME)
-            .clip(MiniPlayerShape)
+            .glassPane(shape, GlassTone.CHROME)
+            .clip(shape)
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(if (expanded) 116.dp else 56.dp)
                 .background(
                     Brush.horizontalGradient(
                         listOf(
@@ -208,7 +215,7 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 8.dp, end = 8.dp),
+                    .padding(start = 8.dp, end = 8.dp, bottom = if (expanded) 46.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AnimatedContent(
@@ -254,6 +261,16 @@ fun MiniPlayer(
                     }
                 }
                 SlopBadge(track.id)
+                if (onDevices != null) {
+                    IconButton(onClick = onDevices, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Rounded.Devices,
+                            contentDescription = tr("Dispositivos", "Devices"),
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.width(2.dp))
                 val toggleSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 // Bare glyph on the glass, like the dock's other icons.
@@ -275,10 +292,34 @@ fun MiniPlayer(
                     ) { playing ->
                         Icon(
                             imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (playing) "Pause" else "Play",
+                            contentDescription = if (playing) tr("Pausar", "Pause") else tr("Reproducir", "Play"),
                             tint = Color.White,
                             modifier = Modifier.size(30.dp),
                         )
+                    }
+                }
+            }
+
+            if (expanded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 8.dp)
+                        .align(Alignment.BottomCenter),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.SkipPrevious, tr("Canción anterior", "Previous track"), tint = Color.White, modifier = Modifier.size(28.dp))
+                    }
+                    Text(
+                        text = tr("Este teléfono", "This phone"),
+                        color = CanopyColors.Muted,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                    IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.SkipNext, tr("Siguiente canción", "Next track"), tint = Color.White, modifier = Modifier.size(28.dp))
                     }
                 }
             }
@@ -290,7 +331,7 @@ fun MiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     // Inset so the bar stays inside the pill's rounded ends.
-                    .padding(horizontal = 28.dp)
+                    .padding(horizontal = if (expanded) 14.dp else 28.dp, vertical = if (expanded) 52.dp else 0.dp)
                     .align(Alignment.BottomCenter),
             ) {
                 LinearProgressIndicator(

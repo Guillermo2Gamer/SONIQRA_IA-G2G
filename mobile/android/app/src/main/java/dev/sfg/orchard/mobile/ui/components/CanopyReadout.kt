@@ -44,6 +44,7 @@ fun CanopyReadout(
     mixProgress: Float? = null,
     onArtworkBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
     onClear: () -> Unit = {},
+    onDevices: (() -> Unit)? = null,
 ) {
     // Keeps the last track on screen while the pill animates out after the queue clears.
     val shown = remember { arrayOfNulls<PlaybackSnapshot>(1) }
@@ -65,6 +66,7 @@ fun CanopyReadout(
             mixProgress = mixProgress,
             onArtworkBounds = onArtworkBounds,
             onClear = onClear,
+            onDevices = onDevices,
         )
     }
 }
@@ -81,6 +83,7 @@ private fun ReadoutBody(
     mixProgress: Float?,
     onArtworkBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)?,
     onClear: () -> Unit,
+    onDevices: (() -> Unit)? = null,
 ) {
     MiniPlayer(
         playback = playback,
@@ -93,5 +96,6 @@ private fun ReadoutBody(
         mixProgress = mixProgress,
         onArtworkBounds = onArtworkBounds,
         onClear = onClear,
+        onDevices = onDevices,
     )
 }

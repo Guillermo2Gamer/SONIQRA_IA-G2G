@@ -20,7 +20,9 @@
 package dev.sfg.orchard.mobile.app
 
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -129,6 +131,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     // Search is an overlay, not a route; the nav bar's Search tab only raises it.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var devicesOpen by rememberSaveable { mutableStateOf(false) }
     val chromeRoute = if (searchOpen) Routes.SEARCH else route
     val selectTopLevel: (String) -> Unit = { target ->
         if (target == Routes.SEARCH) searchOpen = true else navController.openTopLevel(target)
@@ -181,6 +184,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     val supportUi = dev.sfg.orchard.mobile.ui.support.rememberSupportUi()
 
     CompositionLocalProvider(
+        dev.sfg.orchard.mobile.ui.components.LocalAppLanguage provides settings.appLanguage,
         LocalAnimatedArtworkQuality provides settings.artworkQuality(isMetered),
         dev.sfg.orchard.mobile.ui.components.LocalLibraryUiLocal provides localLibraryUi,
         dev.sfg.orchard.mobile.ui.support.LocalSupportUi provides supportUi,
@@ -218,7 +222,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             // blur a recording it is itself part of, which is why the pill and the bar were
             // lifted out of this box and into the overlay below.
             CompositionLocalProvider(LocalArtworkMotionEnabled provides !playerOpen) {
-                Box(Modifier.fillMaxSize().then(if (chromeHidden) Modifier else Modifier.glassSceneSource(glassScene))) {
+                Box(Modifier.fillMaxSize().then(if (devicesOpen) Modifier.blur(18.dp) else Modifier).then(if (chromeHidden) Modifier else Modifier.glassSceneSource(glassScene))) {
                     Box(Modifier.fillMaxSize().glassWashSource(glassScene)) {
                         ArtworkBackdrop(
                             palette = if (chosenAccent != null) backdropPalette.copy(accent = chosenAccent, top = chosenAccent, bottom = chosenAccent) else backdropPalette,
@@ -243,7 +247,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             }
 
             val isFoldable = dev.sfg.orchard.mobile.ui.foldable.isFoldableOrWideLayout()
-            val readout: @Composable (Modifier) -> Unit = { readoutModifier ->
+            val readout: @Composable (Modifier, (() -> Unit)?) -> Unit = { readoutModifier, onDevices ->
                 CanopyReadout(
                     playback = playerPlayback,
                     transition = playerMarker,
@@ -258,6 +262,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         playerOpen = false
                         viewModel.clearQueue()
                     },
+                    onDevices = onDevices,
                 )
             }
 
@@ -272,7 +277,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                                 showSettings = settings.showSettingsTab,
                                 modifier = Modifier.align(Alignment.CenterStart),
                             ) {
-                                readout(Modifier.fillMaxWidth())
+                                readout(Modifier.fillMaxWidth()) { devicesOpen = true }
                             }
                         } else {
                             OrchardDock(
@@ -284,7 +289,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                                 showSettings = settings.showSettingsTab,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             ) {
-                                readout(Modifier)
+                                readout(Modifier, null)
                             }
                         }
                     }
@@ -326,6 +331,13 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                     settings = settings,
                     modifier = Modifier.zIndex(50f),
                 )
+
+                if (devicesOpen) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).zIndex(55f))
+                    Box(Modifier.zIndex(56f)) {
+                        DevicesSheetHost(viewModel, targets) { devicesOpen = false }
+                    }
+                }
 
                 // Over the player too: a bug in the full player is still a bug worth a screenshot.
                 dev.sfg.orchard.mobile.ui.support.SupportHost(
