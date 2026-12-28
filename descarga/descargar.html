@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Descargar SONIQRA IA para Android</title>
+<meta name="description" content="Descarga directa y verificada del APK de SONIQRA IA con llave fija.">
+<style>
+:root{color-scheme:dark;--bg:#07030d;--card:rgba(24,12,38,.78);--line:rgba(255,45,120,.35);--text:#fff7fb;--muted:#d8c7dd;--pink:#ff2d78;--purple:#8b46ff;--orange:#ff8a65;--green:#34d399;--red:#fb7185}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 600px at 50% -10%,#3b0f4f 0,transparent 60%),radial-gradient(700px 500px at 90% 110%,#4a1408 0,transparent 55%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+main{width:min(560px,100%);background:var(--card);border:1px solid var(--line);border-radius:28px;padding:34px 28px;box-shadow:0 24px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(18px);text-align:center}
+.s{font-size:84px;font-weight:900;line-height:1;background:linear-gradient(135deg,var(--orange),var(--pink),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(255,45,120,.45))}
+h1{margin:10px 0 6px;font-size:clamp(30px,7vw,44px);letter-spacing:-.04em}
+p{color:var(--muted);line-height:1.55;margin:10px 0}.version{display:inline-block;margin:10px 0 4px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;color:#ffd7e8;background:rgba(255,45,120,.09);font-weight:700}
+button{width:100%;margin-top:20px;border:0;border-radius:18px;padding:17px 20px;background:linear-gradient(135deg,var(--orange),var(--pink),var(--purple));color:white;font-size:18px;font-weight:850;cursor:pointer;box-shadow:0 14px 34px rgba(255,45,120,.35)}button:disabled{opacity:.55;cursor:wait}
+.bar{height:12px;margin-top:22px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden;border:1px solid rgba(255,255,255,.08)}.fill{height:100%;width:0%;border-radius:inherit;background:linear-gradient(90deg,var(--orange),var(--pink),var(--purple));transition:width .25s ease}
+#status{min-height:48px;font-weight:650;color:#ffe4f0}.small{font-size:13px}.ok{color:var(--green)!important}.err{color:var(--red)!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="s">S</div>
+  <h1>SONIQRA IA</h1>
+  <div class="version">Android · llave fija · 103 MB</div>
+  <p>Descarga directa del APK. Esta página junta las partes publicadas, verifica su huella SHA-256 y te entrega un solo archivo instalable.</p>
+  <button id="download">⬇ Descargar APK</button>
+  <div class="bar" aria-hidden="true"><div class="fill" id="fill"></div></div>
+  <p id="status">Listo. Toca el botón para descargar el APK verificado.</p>
+  <p class="small">La primera vez desinstala la SONIQRA anterior. De ahí en adelante instala encima sin perder datos. Después de descargar, ábrelo desde <b>Descargas</b>.</p>
+</main>
+<script>
+const BASE='https://raw.githubusercontent.com/Guillermo2Gamer/SONIQRA_IA-G2G/main/descarga/';
+const SHA='67f80280a9e02a0368cc833932ca533dfc90f5d5f522efbe442539c8b00f5f58';
+const PARTS=Array.from({length:41},(_,i)=>'SONIQRA-IA-fija-67f80280.apk.b64.'+String(i+1).padStart(2,'0'));
+const $=id=>document.getElementById(id);
+function setProgress(pct,msg){$('fill').style.width=Math.max(0,Math.min(100,pct))+'%';if(msg)$('status').textContent=msg}
+function b64ToBytes(text){const bin=atob(text.replace(/\s+/g,''));const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes}
+async function sha256Hex(bytes){if(!crypto?.subtle)return null;const d=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function downloadApk(){
+  const btn=$('download');btn.disabled=true;$('status').className='';
+  try{
+    const chunks=[];let total=0;
+    for(let i=0;i<PARTS.length;i++){
+      setProgress(5+(i/PARTS.length)*70,`Descargando parte ${i+1} de ${PARTS.length}…`);
+      const res=await fetch(BASE+PARTS[i],{cache:'no-store'});
+      if(!res.ok)throw new Error('Falló la parte '+(i+1));
+      const bytes=b64ToBytes(await res.text());chunks.push(bytes);total+=bytes.length;
+      setProgress(5+((i+1)/PARTS.length)*70,`Parte ${i+1} de ${PARTS.length} lista…`);
+    }
+    const apk=new Uint8Array(total);let offset=0;
+    for(const chunk of chunks){apk.set(chunk,offset);offset+=chunk.length}
+    if(apk[0]!==0x50||apk[1]!==0x4b)throw new Error('El archivo reconstruido no parece un APK');
+    setProgress(82,'Verificando SHA-256…');
+    const hash=await sha256Hex(apk);
+    if(hash&&hash!==SHA)throw new Error('La huella no coincide. Intenta de nuevo en un minuto.');
+    const blob=new Blob([apk],{type:'application/vnd.android.package-archive'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='SONIQRA-IA.apk';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    setProgress(100,`✅ APK descargado${hash?' y verificado':''}. Ábrelo desde Descargas para instalarlo.`);
+    $('status').className='ok';
+  }catch(err){console.error(err);setProgress(0,'❌ '+(err.message||'No pude descargar el APK. Intenta de nuevo.'));$('status').className='err'}
+  finally{btn.disabled=false}
+}
+$('download').addEventListener('click',downloadApk);
+if(new URLSearchParams(location.search).has('auto'))downloadApk();
+</script>
+</body>
+</html>
