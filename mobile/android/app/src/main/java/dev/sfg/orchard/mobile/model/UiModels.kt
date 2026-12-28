@@ -70,6 +70,8 @@ data class OrchardSettings(
     val artworkSourceOrder: List<ArtworkSource> = ArtworkSource.entries,
     val sendYouTubeHistory: Boolean = true,
     val youtubeLanguage: String = "system",
+    /** SONIQRA interface language: "es" (default) or "en", chosen by the user. */
+    val appLanguage: String = "es",
     val sendAppleMusicHistory: Boolean = true,
     /** Save motion covers alongside newly downloaded songs for offline playback. */
     val downloadAnimatedArtwork: Boolean = false,
