@@ -340,7 +340,7 @@ private fun ColourSourceRow(settings: OrchardSettings, onSettings: (OrchardSetti
             SettingsSegmented(
                 options = listOf(false to "Tema SONIQRA", true to "Colores del sistema"),
                 selected = settings.useSystemColors,
-                onSelect = { onSettings(settings.copy(useSystemColors = it, themeAccentArgb = if (it) 0 else settings.themeAccentArgb)) },
+                onSelect = { onSettings(settings.copy(useSystemColors = it, themeAccentArgb = if (it) 0 else if (settings.themeAccentArgb != 0) settings.themeAccentArgb else android.graphics.Color.rgb(255, 45, 120))) },
             )
         }
     }

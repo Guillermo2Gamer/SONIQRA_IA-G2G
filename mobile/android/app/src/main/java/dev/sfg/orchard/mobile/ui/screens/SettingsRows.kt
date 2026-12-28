@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -260,15 +261,15 @@ internal fun <T> SettingsSegmented(
                 Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .background(if (isSelected) SettingsStyle.Sage else Color.Transparent, SegmentThumbShape)
+                    .background(if (isSelected) LocalAccent.current else Color.Transparent, SegmentThumbShape)
                     .clickable(enabled = optionEnabled, role = Role.RadioButton) { onSelect(value) }
                     .alpha(if (optionEnabled) 1f else 0.4f),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    color = if (isSelected) SettingsStyle.OnAccent else SettingsStyle.SegmentIdle,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
+                    color = if (isSelected) Color.White else SettingsStyle.SegmentIdle,
                 )
             }
         }
