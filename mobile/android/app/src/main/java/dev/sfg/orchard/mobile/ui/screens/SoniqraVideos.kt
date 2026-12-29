@@ -51,6 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.sfg.orchard.mobile.model.CatalogItem
 import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import dev.sfg.orchard.mobile.ui.components.soniqraFocus
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
@@ -87,6 +88,17 @@ internal fun SoniqraVideosSpace(
     }
     val videos = (searched ?: feed.home).filterIsInstance<CatalogItem.Song>()
     val subscriptionVideos = if (searched == null) feed.subscriptions.filterIsInstance<CatalogItem.Song>() else emptyList()
+    // Tabs: 0 = Principal (normal-YouTube "Para ti" feed),
+    // 1 = Suscripciones (only the account's subscription videos).
+    // Switching really filters; it also clears any active search so the
+    // chosen tab is what shows.
+    var videoTab by remember { mutableStateOf(0) }
+    fun selectVideoTab(tab: Int) {
+        videoTab = tab
+        searched = null
+        channels = emptyList()
+        query = ""
+    }
     // Open channel: tapping a channel enters it for real (by channelId),
     // it no longer just searches the channel's name again.
     var openChannel by remember { mutableStateOf<CatalogItem.Performer?>(null) }
@@ -150,16 +162,49 @@ internal fun SoniqraVideosSpace(
             }
         } else {
         Text(
-            "Tus suscripciones y videos para ti. Toca uno y se reproduce aquí.",
+            tr(
+                "Tus suscripciones y videos para ti. Toca uno y se reproduce aquí.",
+                "Your subscriptions and videos for you. Tap one and it plays here.",
+            ),
             color = CanopyColors.MutedStrong,
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
         )
+        // Principal / Suscripciones tabs; the selected one wears the
+        // chosen theme accent so it is obvious which section is showing.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
+        ) {
+            listOf(
+                0 to tr("Principal", "Home"),
+                1 to tr("Suscripciones", "Subscriptions"),
+            ).forEach { (tab, label) ->
+                val selected = videoTab == tab && searched == null
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (selected) LocalAccent.current
+                            else Color.White.copy(alpha = 0.10f),
+                        )
+                        .soniqraFocus(RoundedCornerShape(999.dp))
+                        .clickable { selectVideoTab(tab) }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        label,
+                        color = if (selected) Color.Black else CanopyColors.Text,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                    )
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Buscar canales o videos", color = CanopyColors.MutedStrong) },
+                placeholder = { Text(tr("Buscar canales o videos", "Search channels or videos"), color = CanopyColors.MutedStrong) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(999.dp),
@@ -177,10 +222,10 @@ internal fun SoniqraVideosSpace(
                     .soniqraFocus(RoundedCornerShape(999.dp))
                     .clickable { runSearch(query) }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) { Text(if (searching) "…" else "Buscar", color = Color.Black, fontWeight = FontWeight.Bold) }
+            ) { Text(if (searching) "…" else tr("Buscar", "Search"), color = Color.Black, fontWeight = FontWeight.Bold) }
         }
         if (channels.isNotEmpty()) {
-            Text("Canales", color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+            Text(tr("Canales", "Channels"), color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                 modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -279,29 +324,52 @@ internal fun SoniqraVideosSpace(
                 fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 24.dp),
             )
-            videos.isEmpty() && subscriptionVideos.isEmpty() -> Text(
-                "No salieron videos todavía. Revisa tu conexión y vuelve a tocar el botón de Videos.",
+            searched == null && videoTab == 1 && !loading && subscriptionVideos.isEmpty() -> Text(
+                tr(
+                    "No salieron videos de tus suscripciones todavía. Revisa que tu sesión esté iniciada.",
+                    "No videos from your subscriptions yet. Check that you are signed in.",
+                ),
                 color = CanopyColors.MutedStrong,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 24.dp),
             )
-            else -> Column {
-                if (subscriptionVideos.isNotEmpty()) {
-                    Text(
-                        "Tus suscripciones",
-                        color = CanopyColors.Text,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(bottom = 10.dp),
-                    )
-                    VideoGrid(subscriptionVideos, playingId, onDownload = { downloadFor = it }) {
-                        playingId = videoEmbedId(it)
-                    }
-                    Spacer(Modifier.height(20.dp))
+            videos.isEmpty() && subscriptionVideos.isEmpty() -> Text(
+                tr(
+                    "No salieron videos todavía. Revisa tu conexión y vuelve a tocar el botón de Videos.",
+                    "No videos yet. Check your connection and tap the Videos button again.",
+                ),
+                color = CanopyColors.MutedStrong,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            searched == null && videoTab == 0 && !loading && videos.isEmpty() -> Text(
+                tr(
+                    "No salieron videos para ti todavía. Revisa tu conexión.",
+                    "No videos for you yet. Check your connection.",
+                ),
+                color = CanopyColors.MutedStrong,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            // Tabs filter for real: Principal shows only the "Para ti" feed,
+            // Suscripciones only subscription videos. Search results show
+            // over either tab until a tab is tapped (which clears search).
+            searched == null && videoTab == 1 -> Column {
+                Text(
+                    tr("Tus suscripciones", "Your subscriptions"),
+                    color = CanopyColors.Text,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                VideoGrid(subscriptionVideos, playingId, onDownload = { downloadFor = it }) {
+                    playingId = videoEmbedId(it)
                 }
+            }
+            else -> Column {
                 if (videos.isNotEmpty()) {
                     Text(
-                        if (searched != null) "Resultados" else "Para ti",
+                        if (searched != null) tr("Resultados", "Results") else tr("Para ti", "For you"),
                         color = CanopyColors.Text,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
