@@ -96,13 +96,15 @@ internal fun SoniqraVideosSpace(
     }
     val videos = (searched ?: feed.home).filterIsInstance<CatalogItem.Song>()
     val subscriptionVideos = if (searched == null) feed.subscriptions.filterIsInstance<CatalogItem.Song>() else emptyList()
-    // Tabs: 0 = Principal (normal-YouTube "Para ti" feed),
-    // 1 = Suscripciones (only the account's subscription videos).
-    // Switching really filters; it also clears any active search so the
-    // chosen tab is what shows.
-    var videoTab by remember { mutableStateOf(0) }
-    fun selectVideoTab(tab: Int) {
-        videoTab = tab
+    // Sections: 0 Principal, 1 Suscripciones, 2 Shorts, 3 Crear,
+    // 4 Mi perfil/Historial. The section lives in shared state because the
+    // navigation itself drives it: in YouTube mode the sidebar (horizontal)
+    // and the bottom bar (vertical) become these buttons, like YouTube.
+    // There is no second tab row inside the space.
+    val videoTab = SoniqraYouTubeTabState.current
+    // Switching section from the navigation clears any active search so the
+    // chosen section is what shows.
+    LaunchedEffect(videoTab) {
         searched = null
         channels = emptyList()
         query = ""
@@ -203,49 +205,6 @@ internal fun SoniqraVideosSpace(
                 }
             }
         } else {
-        Text(
-            tr(
-                "Tus suscripciones y videos para ti. Toca uno y se reproduce aquí.",
-                "Your subscriptions and videos for you. Tap one and it plays here.",
-            ),
-            color = CanopyColors.MutedStrong,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-        )
-        // Principal / Suscripciones tabs; the selected one wears the
-        // chosen theme accent so it is obvious which section is showing.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 12.dp)
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            listOf(
-                0 to tr("Principal", "Home"),
-                1 to tr("Suscripciones", "Subscriptions"),
-                2 to "Shorts",
-                3 to tr("Crear", "Create"),
-                4 to tr("Cuenta", "Account"),
-            ).forEach { (tab, label) ->
-                val selected = videoTab == tab && searched == null
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (selected) LocalAccent.current
-                            else Color.White.copy(alpha = 0.10f),
-                        )
-                        .soniqraFocus(RoundedCornerShape(999.dp))
-                        .clickable { selectVideoTab(tab) }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        label,
-                        color = if (selected) Color.Black else CanopyColors.Text,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
-                    )
-                }
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = query,

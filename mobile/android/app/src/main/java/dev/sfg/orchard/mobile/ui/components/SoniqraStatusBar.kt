@@ -166,8 +166,10 @@ fun SoniqraStatusBar(
                 .height(34.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color.Black.copy(alpha = 0.92f))
+                // The whole pill is the tap target (clock / Wi-Fi / battery
+                // included), not just the island part.
                 .then(
-                    if (hasIsland && onIslandClick != null) Modifier.clickable(onClick = onIslandClick)
+                    if (onIslandClick != null) Modifier.clickable(onClick = onIslandClick)
                     else Modifier,
                 ),
         ) {

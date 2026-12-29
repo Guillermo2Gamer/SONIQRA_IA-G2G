@@ -354,15 +354,12 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         islandArtworkUrl = islandTrack?.artworkUrl.orEmpty(),
                         islandDownloadProgress = if (islandTrack != null) downloadProgress else null,
                         islandIsPlaying = playerPlayback.isPlaying,
-                        onIslandClick = if (islandTrack == null) null else {
-                            {
-                                if (downloadProgress != null) {
-                                    navController.navigate(Routes.DOWNLOADS) {
-                                        launchSingleTop = true
-                                    }
-                                } else {
-                                    playerOpen = true
-                                }
+                        // Tapping anywhere on the top-left pill ALWAYS opens
+                        // Downloads, download running or not, portrait and
+                        // landscape.
+                        onIslandClick = {
+                            navController.navigate(Routes.DOWNLOADS) {
+                                launchSingleTop = true
                             }
                         },
                     )

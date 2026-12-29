@@ -44,6 +44,11 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -136,12 +141,32 @@ fun OrchardDock(
                 .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val tabs = listOf(
-                Triple(tr("Inicio", "Home"), Icons.Rounded.Home, currentRoute == Routes.HOME) to { onSelect(Routes.HOME) },
-                Triple(tr("Buscar", "Search"), Icons.Rounded.Search, currentRoute == Routes.SEARCH) to onSearch,
-                Triple(tr("Tu biblioteca", "Your library"), Icons.Rounded.LibraryMusic, currentRoute == Routes.LIBRARY) to { onSelect(Routes.LIBRARY) },
-                Triple(tr("Crear", "Create"), Icons.Rounded.Add, currentRoute == Routes.CREATE) to { onSelect(Routes.CREATE) },
-            )
+            // YouTube mode: the bottom bar BECOMES YouTube navigation
+            // (Principal / Suscripciones / Shorts / Crear / Mi perfil),
+            // like YouTube. Music tabs return with the Música button.
+            val youtubeMode = dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current ==
+                dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.VIDEOS
+            val youtubeTab = dev.sfg.orchard.mobile.ui.screens.SoniqraYouTubeTabState.current
+            fun selectYouTubeTab(index: Int): () -> Unit = {
+                dev.sfg.orchard.mobile.ui.screens.SoniqraYouTubeTabState.current = index
+                onSelect(Routes.HOME)
+            }
+            val tabs = if (youtubeMode) {
+                listOf(
+                    Triple(tr("Principal", "Home"), Icons.Rounded.Home, currentRoute == Routes.HOME && youtubeTab == 0) to selectYouTubeTab(0),
+                    Triple(tr("Suscripciones", "Subscriptions"), Icons.Rounded.Subscriptions, currentRoute == Routes.HOME && youtubeTab == 1) to selectYouTubeTab(1),
+                    Triple("Shorts", Icons.Rounded.Bolt, currentRoute == Routes.HOME && youtubeTab == 2) to selectYouTubeTab(2),
+                    Triple(tr("Crear", "Create"), Icons.Rounded.AddCircleOutline, currentRoute == Routes.HOME && youtubeTab == 3) to selectYouTubeTab(3),
+                    Triple(tr("Mi perfil", "My profile"), Icons.Rounded.AccountCircle, currentRoute == Routes.HOME && youtubeTab == 4) to selectYouTubeTab(4),
+                )
+            } else {
+                listOf(
+                    Triple(tr("Inicio", "Home"), Icons.Rounded.Home, currentRoute == Routes.HOME) to { onSelect(Routes.HOME) },
+                    Triple(tr("Buscar", "Search"), Icons.Rounded.Search, currentRoute == Routes.SEARCH) to onSearch,
+                    Triple(tr("Tu biblioteca", "Your library"), Icons.Rounded.LibraryMusic, currentRoute == Routes.LIBRARY) to { onSelect(Routes.LIBRARY) },
+                    Triple(tr("Crear", "Create"), Icons.Rounded.Add, currentRoute == Routes.CREATE) to { onSelect(Routes.CREATE) },
+                )
+            }
             tabs.forEach { (tab, action) ->
                 val (label, icon, selected) = tab
                 val tint by animateColorAsState(
@@ -155,10 +180,13 @@ fun OrchardDock(
                 ) {
                     Icon(icon, contentDescription = label, tint = tint)
                     Text(label, color = tint,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (youtubeMode) 10.sp else MaterialTheme.typography.labelSmall.fontSize,
+                        ), maxLines = 1)
                 }
             }
-            if (showSettings) {
+            if (showSettings && !youtubeMode) {
                 Column(
                     Modifier.weight(1f).soniqraFocus(RoundedCornerShape(14.dp)).clickable { onSelect(Routes.SETTINGS) }.padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

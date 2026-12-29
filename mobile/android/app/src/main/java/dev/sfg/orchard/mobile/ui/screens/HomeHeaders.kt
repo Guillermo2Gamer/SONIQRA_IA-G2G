@@ -177,6 +177,9 @@ internal fun GlassHomeHeader(
 /** Spotify-style filter chips in FENORA glass. */
 @Composable
 internal fun SoniqraHomeChips() {
+    // In YouTube mode the music chips (Todo/Música/Podcasts/DJ IA) disappear:
+    // navigation there is Principal/Suscripciones/Shorts/Crear/Mi perfil.
+    if (SoniqraHomeFilterState.current == SoniqraHomeFilter.VIDEOS) return
     val selected = SoniqraHomeFilterState.current
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
@@ -293,6 +296,16 @@ internal enum class SoniqraHomeFilter(val label: String) {
 
 internal object SoniqraHomeFilterState {
     var current by androidx.compose.runtime.mutableStateOf(SoniqraHomeFilter.TODO)
+}
+
+/**
+ * YouTube-mode section, shared so the navigation itself can drive it:
+ * 0 Principal, 1 Suscripciones, 2 Shorts, 3 Crear, 4 Mi perfil/Historial.
+ * In YouTube mode the sidebar (horizontal) and bottom bar (vertical) BECOME
+ * this navigation, like YouTube; the music navigation returns with Música.
+ */
+internal object SoniqraYouTubeTabState {
+    var current by androidx.compose.runtime.mutableStateOf(0)
 }
 
 /** Podcast detection from the words YouTube Music itself puts on the item or its shelf. */

@@ -45,6 +45,10 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,6 +109,32 @@ fun SoniqraSidebar(
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
         )
+        // YouTube mode: the sidebar BECOMES YouTube navigation
+        // (Principal / Suscripciones / Shorts / Crear / Mi perfil), like
+        // YouTube. The music rows return with the Música button; the mini
+        // player stays at the foot either way.
+        if (filter == dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.VIDEOS) {
+            val tab = dev.sfg.orchard.mobile.ui.screens.SoniqraYouTubeTabState.current
+            fun selectYouTubeTab(index: Int) {
+                dev.sfg.orchard.mobile.ui.screens.SoniqraYouTubeTabState.current = index
+                onSelect(Routes.HOME)
+            }
+            SidebarRow(Icons.Rounded.Home, tr("Principal", "Home"), currentRoute == Routes.HOME && tab == 0) {
+                selectYouTubeTab(0)
+            }
+            SidebarRow(Icons.Rounded.Subscriptions, tr("Suscripciones", "Subscriptions"), currentRoute == Routes.HOME && tab == 1) {
+                selectYouTubeTab(1)
+            }
+            SidebarRow(Icons.Rounded.Bolt, "Shorts", currentRoute == Routes.HOME && tab == 2) {
+                selectYouTubeTab(2)
+            }
+            SidebarRow(Icons.Rounded.AddCircleOutline, tr("Crear", "Create"), currentRoute == Routes.HOME && tab == 3) {
+                selectYouTubeTab(3)
+            }
+            SidebarRow(Icons.Rounded.AccountCircle, tr("Mi perfil", "My profile"), currentRoute == Routes.HOME && tab == 4) {
+                selectYouTubeTab(4)
+            }
+        } else {
         SidebarRow(Icons.Rounded.Home, tr("Inicio", "Home"), currentRoute == Routes.HOME && filter != dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.DJ_IA) {
             dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current =
                 dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.TODO
@@ -130,6 +160,7 @@ fun SoniqraSidebar(
             SidebarRow(Icons.Rounded.Person, tr("Ajustes", "Settings"), currentRoute == Routes.SETTINGS) {
                 onSelect(Routes.SETTINGS)
             }
+        }
         }
         Spacer(Modifier.weight(1f))
         miniPlayer()
