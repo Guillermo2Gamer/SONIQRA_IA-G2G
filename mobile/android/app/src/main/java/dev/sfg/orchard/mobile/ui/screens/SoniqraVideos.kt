@@ -3,7 +3,11 @@ package dev.sfg.orchard.mobile.ui.screens
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -125,7 +129,9 @@ internal fun SoniqraVideosSpace(
             shortsLoading = true
             shorts = runCatching { onFetchSection("shorts") }.getOrDefault(emptyList())
                 .filterIsInstance<CatalogItem.Song>()
-            shortsLoaded = true
+            // An empty answer is not "loaded": leaving the tab and coming
+            // back retries instead of showing the empty message forever.
+            shortsLoaded = shorts.isNotEmpty()
             shortsLoading = false
         }
         if (videoTab == 4 && !accountLoaded) {
@@ -834,10 +840,39 @@ private fun YouTubeEmbedPlayer(
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
-                    webViewClient = WebViewClient()
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    // The default WebView user agent carries "; wv" and
+                    // YouTube's embed answers it with a black player that
+                    // never configures (the error-153 family). A plain
+                    // Chrome mobile agent gets the real player.
+                    settings.userAgentString = CHROME_MOBILE_UA
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    var retriedNoCookie = false
+                    webViewClient = object : WebViewClient() {
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: WebResourceError,
+                        ) {
+                            // Main frame failed: one retry on the nocookie
+                            // host, still inside SONIQRA.
+                            if (request.isForMainFrame && !retriedNoCookie) {
+                                retriedNoCookie = true
+                                val id = view.tag as? String ?: return
+                                view.loadUrl(
+                                    "https://www.youtube-nocookie.com/embed/$id" +
+                                        "?autoplay=1&playsinline=1&rel=0",
+                                    mapOf("Referer" to "https://www.youtube.com/"),
+                                )
+                            }
+                        }
+                    }
                     webChromeClient = WebChromeClient()
                     setBackgroundColor(android.graphics.Color.BLACK)
                     webView = this
+                    tag = videoId
                     loadEmbed(videoId)
                 }
             },
@@ -851,17 +886,22 @@ private fun YouTubeEmbedPlayer(
     }
 }
 
+private const val CHROME_MOBILE_UA =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
 /**
- * Error 153 fix: loading the embed URL directly sends no HTTP referer and
- * YouTube refuses to configure the player. Loading an iframe page with a
- * youtube.com base URL gives the embed a valid referer/origin.
+ * Black-player fix: the old route loaded a hand-made iframe page with a
+ * youtube.com base URL and origin=https://www.youtube.com, so the embed
+ * saw a page claiming to be youtube.com that was not, and never configured
+ * itself (black screen, title underneath). Loading the real embed page
+ * directly, with an explicit Referer header and a Chrome user agent (see
+ * the factory), is the route YouTube accepts; a main-frame error retries
+ * once on youtube-nocookie.
  */
 private fun WebView.loadEmbed(videoId: String) {
-    val html = """
-        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>html,body{margin:0;padding:0;background:#000;height:100%}iframe{border:0;width:100%;height:100%}</style>
-        </head><body><iframe src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&origin=https://www.youtube.com"
-        allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></body></html>
-    """.trimIndent()
-    loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+    loadUrl(
+        "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1",
+        mapOf("Referer" to "https://www.youtube.com/"),
+    )
 }

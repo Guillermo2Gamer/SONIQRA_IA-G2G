@@ -53,8 +53,34 @@ class YouTubeNormalClient(
         return browse("VLWL")
     }
 
-    /** Shorts feed of normal YouTube. */
-    suspend fun shorts(): List<CatalogItem> = browse("FEshorts", includeShorts = true)
+    /**
+     * Shorts feed of normal YouTube. FEshorts is not a valid browse id for
+     * the WEB client (the endpoint answers 400, verified live), so that
+     * first try almost always comes back empty; the reliable route is a
+     * plain "#shorts" search, whose response carries a shelf of
+     * shortsLockupViewModel
+     * entries (25 of them, verified live). Try them in that order so the
+     * Shorts section always has something playable.
+     */
+    suspend fun shorts(): List<CatalogItem> {
+        browse("FEshorts", includeShorts = true).takeIf { it.isNotEmpty() }?.let { return it }
+        searchShorts("#shorts").takeIf { it.isNotEmpty() }?.let { return it }
+        return searchShorts("shorts")
+    }
+
+    /** Only the Shorts shelf of a search response, never plain videos. */
+    private suspend fun searchShorts(query: String): List<CatalogItem> {
+        val body = JSONObject()
+            .put("context", context())
+            .put("query", query)
+        val json = post("search", body) ?: return emptyList()
+        val videos = mutableListOf<CatalogItem>()
+        walk(json) { obj ->
+            obj.optJSONObject("reelItemRenderer")?.let { parseReel(it)?.let(videos::add) }
+            obj.optJSONObject("shortsLockupViewModel")?.let { parseShortsLockup(it)?.let(videos::add) }
+        }
+        return videos.distinctBy { it.stableId }.take(36)
+    }
 
     data class AccountInfo(
         val name: String = "",
