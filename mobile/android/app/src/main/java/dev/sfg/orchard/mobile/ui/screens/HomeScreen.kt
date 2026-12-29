@@ -218,6 +218,8 @@ fun HomeScreen(data: HomeData) {
                         loading = videosLoading,
                         onSearch = actions.searchVideos,
                         onOpenChannel = actions.fetchChannelVideos,
+                        onFetchAccount = actions.fetchVideoAccount,
+                        onFetchSection = actions.fetchVideoSection,
                         onDownloadAudio = actions.downloadAudio,
                         onDownloadVideo = actions.downloadVideo,
                     )

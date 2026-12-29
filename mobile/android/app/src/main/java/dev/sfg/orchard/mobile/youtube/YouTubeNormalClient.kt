@@ -35,6 +35,70 @@ class YouTubeNormalClient(
         return browse("FEsubscriptions")
     }
 
+    /** Watch history of the signed-in account; empty when signed out. */
+    suspend fun history(): List<CatalogItem> {
+        if (session() == null) return emptyList()
+        return browse("FEhistory")
+    }
+
+    /** "Videos que me gustan" (LL playlist); empty when signed out. */
+    suspend fun likedVideos(): List<CatalogItem> {
+        if (session() == null) return emptyList()
+        return browse("VLLL")
+    }
+
+    /** "Ver más tarde" (WL playlist); empty when signed out. */
+    suspend fun watchLater(): List<CatalogItem> {
+        if (session() == null) return emptyList()
+        return browse("VLWL")
+    }
+
+    /** Shorts feed of normal YouTube. */
+    suspend fun shorts(): List<CatalogItem> = browse("FEshorts", includeShorts = true)
+
+    data class AccountInfo(
+        val name: String = "",
+        val handle: String = "",
+        val avatarUrl: String = "",
+        val channelId: String = "",
+    )
+
+    /**
+     * Signed-in account header (name, @handle, avatar, own channel id) from
+     * the InnerTube account menu. Null when signed out or it does not answer.
+     */
+    suspend fun account(): AccountInfo? {
+        if (session() == null) return null
+        val body = JSONObject().put("context", context())
+        val json = post("account/account_menu", body) ?: return null
+        var name = ""
+        var handle = ""
+        var avatar = ""
+        var channelId = ""
+        walk(json) { obj ->
+            obj.optJSONObject("activeAccountHeaderRenderer")?.let { header ->
+                if (name.isBlank()) name = textOf(header, "accountName")
+                if (handle.isBlank()) handle = textOf(header, "channelHandle")
+                if (avatar.isBlank()) {
+                    avatar = bestThumb(header.optJSONObject("accountPhoto")?.optJSONArray("thumbnails"))
+                }
+            }
+            // The "Your channel" entry carries a browse endpoint to the
+            // account's own channel (UC...).
+            obj.optJSONObject("browseEndpoint")?.let { endpoint ->
+                val id = endpoint.optString("browseId")
+                val canonical = endpoint.optString("canonicalBaseUrl")
+                if (channelId.isBlank() && id.startsWith("UC") &&
+                    (canonical.contains("/channel/") || canonical.startsWith("/@"))
+                ) {
+                    channelId = id
+                }
+            }
+        }
+        if (name.isBlank() && handle.isBlank() && avatar.isBlank() && channelId.isBlank()) return null
+        return AccountInfo(name = name, handle = handle, avatarUrl = avatar, channelId = channelId)
+    }
+
     suspend fun search(query: String): Pair<List<CatalogItem>, List<CatalogItem>> {
         val body = JSONObject()
             .put("context", context())
@@ -71,7 +135,11 @@ class YouTubeNormalClient(
         }
     }
 
-    private suspend fun browse(browseId: String, params: String? = null): List<CatalogItem> {
+    private suspend fun browse(
+        browseId: String,
+        params: String? = null,
+        includeShorts: Boolean = false,
+    ): List<CatalogItem> {
         val body = JSONObject()
             .put("context", context())
             .put("browseId", browseId)
@@ -84,7 +152,13 @@ class YouTubeNormalClient(
             // pages also use gridVideoRenderer.
             obj.optJSONObject("videoRenderer")?.let { parseVideo(it)?.let(videos::add) }
             obj.optJSONObject("gridVideoRenderer")?.let { parseVideo(it)?.let(videos::add) }
+            // Liked / Watch later playlists use playlistVideoRenderer.
+            obj.optJSONObject("playlistVideoRenderer")?.let { parseVideo(it)?.let(videos::add) }
             obj.optJSONObject("lockupViewModel")?.let { parseLockup(it)?.let(videos::add) }
+            if (includeShorts) {
+                obj.optJSONObject("reelItemRenderer")?.let { parseReel(it)?.let(videos::add) }
+                obj.optJSONObject("shortsLockupViewModel")?.let { parseShortsLockup(it)?.let(videos::add) }
+            }
         }
         return videos.distinctBy { it.stableId }.take(36)
     }
@@ -221,6 +295,55 @@ class YouTubeNormalClient(
         }
         val sources = lockup.optJSONObject("contentImage")
             ?.optJSONObject("thumbnailViewModel")?.optJSONObject("image")?.optJSONArray("sources")
+        val thumb = bestThumb(sources).ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+        return CatalogItem.Song(
+            Track(
+                id = id,
+                title = title,
+                artist = channel,
+                artworkUrl = thumb,
+                musicVideoType = MUSIC_VIDEO_TYPE_UGC,
+                musicVideoId = id,
+            ),
+        )
+    }
+
+    private fun parseReel(renderer: JSONObject): CatalogItem? {
+        val id = renderer.optString("videoId")
+        if (id.isBlank()) return null
+        val title = textOf(renderer, "headline", "title").ifBlank { "Shorts" }
+        val thumb = bestThumb(renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+            .ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+        return CatalogItem.Song(
+            Track(
+                id = id,
+                title = title,
+                artist = "",
+                artworkUrl = thumb,
+                musicVideoType = MUSIC_VIDEO_TYPE_UGC,
+                musicVideoId = id,
+            ),
+        )
+    }
+
+    private fun parseShortsLockup(lockup: JSONObject): CatalogItem? {
+        // Newer Shorts shelves: the video id lives in the tap command's
+        // reelWatchEndpoint, title/channel in the overlay metadata.
+        var id = ""
+        walk(lockup) { obj ->
+            if (id.isBlank()) {
+                obj.optJSONObject("reelWatchEndpoint")?.optString("videoId")
+                    ?.takeIf(String::isNotBlank)?.let { id = it }
+            }
+        }
+        if (id.isBlank()) return null
+        val overlay = lockup.optJSONObject("overlayMetadata")
+        val title = overlay?.optJSONObject("primaryText")?.optString("content")
+            .orEmpty().ifBlank { "Shorts" }
+        val channel = overlay?.optJSONObject("secondaryText")?.optString("content").orEmpty()
+        val sources = lockup.optJSONObject("thumbnailViewModel")
+            ?.optJSONObject("thumbnailViewModel")?.optJSONObject("image")?.optJSONArray("sources")
+            ?: lockup.optJSONObject("thumbnailViewModel")?.optJSONObject("image")?.optJSONArray("sources")
         val thumb = bestThumb(sources).ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
         return CatalogItem.Song(
             Track(

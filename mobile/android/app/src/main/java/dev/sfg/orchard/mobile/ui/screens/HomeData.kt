@@ -60,6 +60,10 @@ class HomeActions(
     val searchVideos: (suspend (String) -> VideoSearch)? = null,
     /** Opens a YouTube channel by id: (channelId, channelName) -> its videos. */
     val fetchChannelVideos: (suspend (String, String) -> List<CatalogItem>)? = null,
+    /** Signed-in YouTube account header for the Cuenta section. */
+    val fetchVideoAccount: (suspend () -> VideoAccount?)? = null,
+    /** YouTube sections by kind: "history", "liked", "watchLater", "shorts". */
+    val fetchVideoSection: (suspend (String) -> List<CatalogItem>)? = null,
     val downloadAudio: ((Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     val downloadVideo: ((Track, Int) -> Unit)? = null,
 )
@@ -73,6 +77,14 @@ data class VideoFeed(
 data class VideoSearch(
     val channels: List<CatalogItem> = emptyList(),
     val videos: List<CatalogItem> = emptyList(),
+)
+
+/** Signed-in normal-YouTube account, as far as the session reports it. */
+data class VideoAccount(
+    val name: String = "",
+    val handle: String = "",
+    val avatarUrl: String = "",
+    val channelId: String = "",
 )
 
 data class HomeSectionSheetState(

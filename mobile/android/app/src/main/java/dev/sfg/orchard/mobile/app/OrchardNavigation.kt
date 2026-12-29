@@ -160,6 +160,8 @@ internal fun OrchardNavigation(
                         fetchVideos = viewModel::videoSuggestions,
                         searchVideos = viewModel::searchVideos,
                         fetchChannelVideos = viewModel::channelVideos,
+                        fetchVideoAccount = viewModel::videoAccount,
+                        fetchVideoSection = viewModel::videoSection,
                         downloadAudio = viewModel::downloadAudioQuality,
                         downloadVideo = viewModel::downloadVideoFile,
                     ),

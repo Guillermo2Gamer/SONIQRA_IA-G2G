@@ -352,6 +352,29 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         runCatching { graph.youtubeNormal.channelVideos(channelId, channelName) }
             .getOrDefault(emptyList())
 
+    /** Cuenta section header; falls back to the session's name/avatar. */
+    suspend fun videoAccount(): dev.sfg.orchard.mobile.ui.screens.VideoAccount? {
+        val session = graph.auth.session() ?: return null
+        val info = runCatching { graph.youtubeNormal.account() }.getOrNull()
+        return dev.sfg.orchard.mobile.ui.screens.VideoAccount(
+            name = info?.name?.ifBlank { session.displayName } ?: session.displayName,
+            handle = info?.handle.orEmpty(),
+            avatarUrl = info?.avatarUrl?.ifBlank { session.avatarUrl } ?: session.avatarUrl,
+            channelId = info?.channelId.orEmpty(),
+        )
+    }
+
+    /** Historial / Biblioteca / Shorts sections of normal YouTube. */
+    suspend fun videoSection(kind: String): List<CatalogItem> = runCatching {
+        when (kind) {
+            "history" -> graph.youtubeNormal.history()
+            "liked" -> graph.youtubeNormal.likedVideos()
+            "watchLater" -> graph.youtubeNormal.watchLater()
+            "shorts" -> graph.youtubeNormal.shorts()
+            else -> emptyList()
+        }
+    }.getOrDefault(emptyList())
+
     fun downloadAudioQuality(track: Track, quality: AudioQuality) {
         updateSettings(settings.value.copy(audioQuality = quality, cellularAudioQuality = quality))
         downloadTrack(track)

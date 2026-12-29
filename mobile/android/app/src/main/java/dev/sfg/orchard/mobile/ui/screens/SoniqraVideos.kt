@@ -1,6 +1,8 @@
 package dev.sfg.orchard.mobile.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,12 +45,14 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.sfg.orchard.mobile.model.Artist
 import dev.sfg.orchard.mobile.model.CatalogItem
 import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import dev.sfg.orchard.mobile.ui.components.soniqraFocus
@@ -67,6 +72,9 @@ internal fun SoniqraVideosSpace(
     onSearch: (suspend (String) -> VideoSearch)? = null,
     /** Opens a channel by id: (channelId, channelName) -> its videos. */
     onOpenChannel: (suspend (String, String) -> List<CatalogItem>)? = null,
+    onFetchAccount: (suspend () -> VideoAccount?)? = null,
+    /** Sections by kind: "history", "liked", "watchLater", "shorts". */
+    onFetchSection: (suspend (String) -> List<CatalogItem>)? = null,
     onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)? = null,
 ) {
@@ -98,6 +106,40 @@ internal fun SoniqraVideosSpace(
         searched = null
         channels = emptyList()
         query = ""
+    }
+    // Shorts (2), Crear (3) and Cuenta/Historial/Biblioteca (4) load lazily
+    // the first time their tab is opened.
+    var shorts by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
+    var shortsLoading by remember { mutableStateOf(false) }
+    var shortsLoaded by remember { mutableStateOf(false) }
+    var account by remember { mutableStateOf<VideoAccount?>(null) }
+    var accountLoaded by remember { mutableStateOf(false) }
+    var historyVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
+    var likedVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
+    var watchLaterVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
+    var libraryLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(videoTab) {
+        if (videoTab == 2 && !shortsLoaded && onFetchSection != null) {
+            shortsLoading = true
+            shorts = runCatching { onFetchSection("shorts") }.getOrDefault(emptyList())
+                .filterIsInstance<CatalogItem.Song>()
+            shortsLoaded = true
+            shortsLoading = false
+        }
+        if (videoTab == 4 && !accountLoaded) {
+            libraryLoading = true
+            account = runCatching { onFetchAccount?.invoke() }.getOrNull()
+            if (onFetchSection != null) {
+                historyVideos = runCatching { onFetchSection("history") }.getOrDefault(emptyList())
+                    .filterIsInstance<CatalogItem.Song>()
+                likedVideos = runCatching { onFetchSection("liked") }.getOrDefault(emptyList())
+                    .filterIsInstance<CatalogItem.Song>()
+                watchLaterVideos = runCatching { onFetchSection("watchLater") }.getOrDefault(emptyList())
+                    .filterIsInstance<CatalogItem.Song>()
+            }
+            accountLoaded = true
+            libraryLoading = false
+        }
     }
     // Open channel: tapping a channel enters it for real (by channelId),
     // it no longer just searches the channel's name again.
@@ -174,11 +216,15 @@ internal fun SoniqraVideosSpace(
         // chosen theme accent so it is obvious which section is showing.
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 12.dp),
+            modifier = Modifier.padding(bottom = 12.dp)
+                .horizontalScroll(rememberScrollState()),
         ) {
             listOf(
                 0 to tr("Principal", "Home"),
                 1 to tr("Suscripciones", "Subscriptions"),
+                2 to "Shorts",
+                3 to tr("Crear", "Create"),
+                4 to tr("Cuenta", "Account"),
             ).forEach { (tab, label) ->
                 val selected = videoTab == tab && searched == null
                 Box(
@@ -318,6 +364,50 @@ internal fun SoniqraVideosSpace(
             openChannel != null -> VideoGrid(channelVideos, playingId, onDownload = { downloadFor = it }) {
                 playingId = videoEmbedId(it)
             }
+            searched != null -> Column {
+                Text(
+                    tr("Resultados", "Results"),
+                    color = CanopyColors.Text,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                if (videos.isEmpty()) {
+                    Text(
+                        tr("No salieron videos para esa búsqueda.", "No videos for that search."),
+                        color = CanopyColors.MutedStrong,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                } else {
+                    VideoGrid(videos, playingId, onDownload = { downloadFor = it }) {
+                        playingId = videoEmbedId(it)
+                    }
+                }
+            }
+            videoTab == 2 -> ShortsFeed(
+                shorts = shorts,
+                loading = shortsLoading,
+                onDownload = { downloadFor = it },
+            )
+            videoTab == 3 -> CreateSection()
+            videoTab == 4 -> AccountSection(
+                account = account,
+                loading = libraryLoading,
+                history = historyVideos,
+                liked = likedVideos,
+                watchLater = watchLaterVideos,
+                playingId = playingId,
+                onDownload = { downloadFor = it },
+                onPlay = { playingId = videoEmbedId(it) },
+                onOpenOwnChannel = { acc ->
+                    enterChannel(
+                        CatalogItem.Performer(
+                            Artist(id = acc.channelId, name = acc.name, artworkUrl = acc.avatarUrl),
+                        ),
+                    )
+                },
+            )
             (loading || searching) && videos.isEmpty() && subscriptionVideos.isEmpty() -> Text(
                 "Cargando videos…",
                 color = CanopyColors.MutedStrong,
@@ -387,6 +477,280 @@ internal fun SoniqraVideosSpace(
 
 private fun videoEmbedId(item: CatalogItem.Song): String =
     item.track.musicVideoId.ifBlank { item.track.id }
+
+/** Vertical Shorts feed: swipe up/down for the next one, plays inside SONIQRA. */
+@Composable
+private fun ShortsFeed(
+    shorts: List<CatalogItem.Song>,
+    loading: Boolean,
+    onDownload: (CatalogItem.Song) -> Unit,
+) {
+    when {
+        loading -> Text(
+            tr("Cargando Shorts…", "Loading Shorts…"),
+            color = CanopyColors.MutedStrong,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(vertical = 24.dp),
+        )
+        shorts.isEmpty() -> Text(
+            tr(
+                "No salieron Shorts todavía. Revisa tu conexión y vuelve a entrar.",
+                "No Shorts yet. Check your connection and come back.",
+            ),
+            color = CanopyColors.MutedStrong,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(vertical = 24.dp),
+        )
+        else -> {
+            val pagerState = androidx.compose.foundation.pager.rememberPagerState { shorts.size }
+            androidx.compose.foundation.pager.VerticalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth().height(560.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(Color.Black),
+            ) { page ->
+                val item = shorts[page]
+                Box(Modifier.fillMaxSize()) {
+                    if (page == pagerState.currentPage) {
+                        YouTubeEmbedPlayer(videoEmbedId(item), Modifier.fillMaxSize())
+                    } else {
+                        ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 18, pixels = 720)
+                    }
+                    Column(
+                        Modifier.align(Alignment.BottomStart)
+                            .padding(start = 14.dp, end = 90.dp, bottom = 14.dp),
+                    ) {
+                        if (item.track.artist.isNotBlank()) {
+                            Text(
+                                item.track.artist,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            item.title,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        Modifier.align(Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 14.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(LocalAccent.current)
+                            .soniqraFocus(RoundedCornerShape(999.dp))
+                            .clickable { onDownload(item) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) { Text("⬇", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+            Text(
+                tr("Desliza hacia arriba para el siguiente Short.", "Swipe up for the next Short."),
+                color = CanopyColors.MutedStrong,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Crear section. Honest limitation: the current session is a captured
+ * cookie session for reading (SAPISIDHASH), with no OAuth upload token and
+ * no resumable-upload flow, so SONIQRA cannot upload/publish/live-stream
+ * itself yet. The options open the real YouTube creation pages instead of
+ * pretending to upload.
+ */
+@Composable
+private fun CreateSection() {
+    val context = LocalContext.current
+    fun open(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+    Column {
+        Text(
+            tr("Crear", "Create"),
+            color = CanopyColors.Text,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        Text(
+            tr(
+                "Subir y publicar todavía no se puede desde SONIQRA: tu sesión actual solo sirve para ver tu cuenta, no trae permiso de subida. Por ahora estas opciones abren YouTube para crear ahí; tu música y tus videos de aquí no se mueven.",
+                "Uploading and publishing from SONIQRA is not possible yet: your current session only reads your account, it has no upload permission. For now these options open YouTube to create there; your music and videos here stay untouched.",
+            ),
+            color = CanopyColors.MutedStrong,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
+        listOf(
+            tr("Subir un video", "Upload a video") to "https://www.youtube.com/upload",
+            tr("Crear un Short", "Create a Short") to "https://www.youtube.com/upload",
+            tr("Transmitir en vivo", "Go live") to "https://studio.youtube.com/",
+            tr("Publicación", "Post") to "https://studio.youtube.com/",
+        ).forEach { (label, url) ->
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .soniqraFocus(RoundedCornerShape(14.dp))
+                    .clickable { open(url) }
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                Text(label, color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** Cuenta: header, Ver canal, Historial and Biblioteca (liked / watch later). */
+@Composable
+private fun AccountSection(
+    account: VideoAccount?,
+    loading: Boolean,
+    history: List<CatalogItem.Song>,
+    liked: List<CatalogItem.Song>,
+    watchLater: List<CatalogItem.Song>,
+    playingId: String?,
+    onDownload: (CatalogItem.Song) -> Unit,
+    onPlay: (CatalogItem.Song) -> Unit,
+    onOpenOwnChannel: (VideoAccount) -> Unit,
+) {
+    Column {
+        if (loading && account == null) {
+            Text(
+                tr("Cargando tu cuenta…", "Loading your account…"),
+                color = CanopyColors.MutedStrong,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            return@Column
+        }
+        if (account == null) {
+            Text(
+                tr(
+                    "Inicia sesión para ver tu cuenta, historial y biblioteca.",
+                    "Sign in to see your account, history and library.",
+                ),
+                color = CanopyColors.MutedStrong,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ArtworkTile(account.avatarUrl, account.name, Modifier.size(72.dp).clip(CircleShape), 999)
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(
+                    account.name.ifBlank { tr("Tu cuenta", "Your account") },
+                    color = CanopyColors.Text,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (account.handle.isNotBlank()) {
+                    Text(account.handle, color = CanopyColors.MutedStrong, fontSize = 13.sp)
+                }
+                if (account.channelId.isNotBlank()) {
+                    Box(
+                        Modifier.padding(top = 8.dp).clip(RoundedCornerShape(999.dp))
+                            .background(LocalAccent.current)
+                            .soniqraFocus(RoundedCornerShape(999.dp))
+                            .clickable { onOpenOwnChannel(account) }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            tr("Ver canal", "View channel"),
+                            color = Color.Black,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        AccountVideoSection(
+            title = tr("Historial", "History"),
+            videos = history,
+            loading = loading,
+            emptyText = tr(
+                "No salió tu historial todavía.",
+                "Your history did not load yet.",
+            ),
+            playingId = playingId,
+            onDownload = onDownload,
+            onPlay = onPlay,
+        )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            tr("Biblioteca", "Library"),
+            color = CanopyColors.Text,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        AccountVideoSection(
+            title = tr("Videos que me gustan", "Liked videos"),
+            videos = liked,
+            loading = loading,
+            emptyText = tr(
+                "No salieron tus videos que te gustan todavía.",
+                "Your liked videos did not load yet.",
+            ),
+            playingId = playingId,
+            onDownload = onDownload,
+            onPlay = onPlay,
+        )
+        Spacer(Modifier.height(18.dp))
+        AccountVideoSection(
+            title = tr("Ver más tarde", "Watch later"),
+            videos = watchLater,
+            loading = loading,
+            emptyText = tr(
+                "No salió tu lista Ver más tarde todavía.",
+                "Your Watch later list did not load yet.",
+            ),
+            playingId = playingId,
+            onDownload = onDownload,
+            onPlay = onPlay,
+        )
+    }
+}
+
+@Composable
+private fun AccountVideoSection(
+    title: String,
+    videos: List<CatalogItem.Song>,
+    loading: Boolean,
+    emptyText: String,
+    playingId: String?,
+    onDownload: (CatalogItem.Song) -> Unit,
+    onPlay: (CatalogItem.Song) -> Unit,
+) {
+    Text(
+        title,
+        color = CanopyColors.Text,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 17.sp,
+        modifier = Modifier.padding(bottom = 10.dp),
+    )
+    when {
+        loading && videos.isEmpty() -> Text(
+            tr("Cargando…", "Loading…"),
+            color = CanopyColors.MutedStrong,
+            fontSize = 13.sp,
+        )
+        videos.isEmpty() -> Text(emptyText, color = CanopyColors.MutedStrong, fontSize = 13.sp)
+        else -> VideoGrid(videos, playingId, onDownload = onDownload, onPlay = onPlay)
+    }
+}
 
 
 @Composable
@@ -485,7 +849,10 @@ private fun VideoCard(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubeEmbedPlayer(videoId: String) {
+private fun YouTubeEmbedPlayer(
+    videoId: String,
+    modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) {
         onDispose {
@@ -497,9 +864,7 @@ private fun YouTubeEmbedPlayer(videoId: String) {
         }
     }
     Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
+        modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Color.Black),
     ) {
