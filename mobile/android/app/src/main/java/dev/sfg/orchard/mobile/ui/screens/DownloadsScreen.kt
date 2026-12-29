@@ -92,7 +92,7 @@ fun DownloadsScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Offline tracks • ${formatStorageSize(totalBytesUsed)} usado",
+                    "Canciones y videos sin conexión • ${formatStorageSize(totalBytesUsed)} usado",
                     style = MaterialTheme.typography.bodyMedium,
                     color = CanopyColors.Muted,
                 )
@@ -102,7 +102,7 @@ fun DownloadsScreen(
         if (active.isNotEmpty()) {
             item {
                 Text(
-                    "DOWNLOADING (${active.size})",
+                    "DESCARGANDO (${active.size})",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = LocalAccent.current,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -117,7 +117,7 @@ fun DownloadsScreen(
             item {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "DOWNLOADED (${completed.size})",
+                    "DESCARGADO (${completed.size})",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Muted,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -134,8 +134,8 @@ fun DownloadsScreen(
         } else if (active.isEmpty() && failed.isEmpty()) {
             item {
                 MessagePanel(
-                    title = "Sin canciones descargadas",
-                    message = "Tap the '...' menu on any track to download it for offline listening.",
+                    title = "Sin descargas todavía",
+                    message = "Descarga una canción o un video y aquí verás su progreso.",
                 )
             }
         }
@@ -144,7 +144,7 @@ fun DownloadsScreen(
             item {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "FAILED (${failed.size})",
+                    "CON ERROR (${failed.size})",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -245,20 +245,34 @@ internal fun DownloadingRow(
             if (item.status == DownloadStatus.DOWNLOADING) {
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
                     color = LocalAccent.current,
                     trackColor = CanopyColors.Rule,
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    buildString {
+                        append("${(item.progress * 100).toInt()}%")
+                        if (item.totalBytes > 0) {
+                            append(" • ${formatStorageSize(item.bytesDownloaded)} de ${formatStorageSize(item.totalBytes)}")
+                        } else if (item.bytesDownloaded > 0) {
+                            append(" • ${formatStorageSize(item.bytesDownloaded)}")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalAccent.current,
+                    fontWeight = FontWeight.Bold,
+                )
             } else if (item.status == DownloadStatus.FAILED) {
                 Text(
-                    item.errorMessage.ifBlank { "Download failed" },
+                    item.errorMessage.ifBlank { "La descarga falló" },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
                 )
             } else {
                 Text(
-                    "Queued...",
+                    "En cola…",
                     style = MaterialTheme.typography.bodySmall,
                     color = CanopyColors.Muted,
                 )

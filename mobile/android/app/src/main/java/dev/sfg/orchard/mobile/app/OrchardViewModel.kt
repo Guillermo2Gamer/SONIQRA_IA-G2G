@@ -189,6 +189,9 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
     val isOnline: StateFlow<Boolean> = graph.networkMonitor.isOnline
     val isNetworkMetered: StateFlow<Boolean> = graph.networkMonitor.isMetered
     val downloads: StateFlow<Map<String, DownloadItem>> = graph.downloads.downloads
+    /** Video file downloads (picture + soundtrack) with live progress for the Downloads screen. */
+    private val mutableVideoDownloads = MutableStateFlow<List<DownloadItem>>(emptyList())
+    val videoDownloads: StateFlow<List<DownloadItem>> = mutableVideoDownloads
     val downloadedTrackIds: StateFlow<Set<String>> = graph.downloads.downloadedTrackIds
     val downloadingTrackIds: StateFlow<Set<String>> = graph.downloads.downloadingTrackIds
     val totalBytesUsed: StateFlow<Long> = graph.downloads.totalBytesUsedFlow
@@ -354,6 +357,11 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
     fun downloadVideoFile(track: Track, maxHeight: Int) {
         val videoId = track.musicVideoId.ifBlank { track.id }
         showWarning("Descargando video ${maxHeight}p: ${track.title}")
+        fun setVideoItem(item: DownloadItem) {
+            mutableVideoDownloads.value =
+                listOf(item) + mutableVideoDownloads.value.filter { it.track.id != item.track.id }
+        }
+        setVideoItem(DownloadItem(track, dev.sfg.orchard.mobile.download.DownloadStatus.DOWNLOADING))
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val streams = graph.streams.resolveVideo(videoId, maxHeight)
@@ -363,19 +371,54 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                 ).apply { mkdirs() }
                 val base = track.title.ifBlank { videoId }
                     .replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { videoId }
+                var doneBytes = 0L
                 fun save(stream: dev.sfg.orchard.mobile.playback.ResolvedStream, suffix: String) {
                     val conn = java.net.URL(stream.url).openConnection() as java.net.HttpURLConnection
                     stream.requestHeaders.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+                    val total = conn.contentLengthLong.coerceAtLeast(0L)
                     conn.inputStream.use { input ->
-                        java.io.File(dir, "$base-${streams.height}p$suffix").outputStream().use { input.copyTo(it) }
+                        java.io.File(dir, "$base-${streams.height}p$suffix").outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var read: Int
+                            var fileBytes = 0L
+                            while (input.read(buffer).also { read = it } > 0) {
+                                output.write(buffer, 0, read)
+                                fileBytes += read
+                                val overall = doneBytes + fileBytes
+                                setVideoItem(
+                                    DownloadItem(
+                                        track,
+                                        dev.sfg.orchard.mobile.download.DownloadStatus.DOWNLOADING,
+                                        progress = if (total > 0) (fileBytes.toFloat() / total).coerceIn(0f, 1f) else 0f,
+                                        bytesDownloaded = overall,
+                                        totalBytes = doneBytes + total,
+                                    ),
+                                )
+                            }
+                            doneBytes += fileBytes
+                        }
                     }
                 }
                 save(streams.picture, ".mp4")
                 save(streams.sound, "-audio.m4a")
                 streams.height
             }.onSuccess { height ->
+                val current = mutableVideoDownloads.value.firstOrNull { it.track.id == track.id }
+                setVideoItem(
+                    (current ?: DownloadItem(track)).copy(
+                        status = dev.sfg.orchard.mobile.download.DownloadStatus.COMPLETED,
+                        progress = 1f,
+                    ),
+                )
                 showWarning("Video descargado en ${height}p (con su audio aparte) en Movies/SONIQRA")
             }.onFailure {
+                setVideoItem(
+                    DownloadItem(
+                        track,
+                        dev.sfg.orchard.mobile.download.DownloadStatus.FAILED,
+                        errorMessage = "No se pudo descargar el video",
+                    ),
+                )
                 showWarning("No se pudo descargar el video. Inténtalo otra vez.")
             }
         }

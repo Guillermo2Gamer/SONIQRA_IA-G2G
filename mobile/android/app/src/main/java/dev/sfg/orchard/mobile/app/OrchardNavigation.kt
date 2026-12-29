@@ -80,6 +80,7 @@ internal fun OrchardNavigation(
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val downloadsList = androidx.compose.runtime.remember(downloads) { downloads.values.toList() }
+    val videoDownloads by viewModel.videoDownloads.collectAsStateWithLifecycle()
     val downloadedTrackIds by viewModel.downloadedTrackIds.collectAsStateWithLifecycle()
     val downloadingTrackIds by viewModel.downloadingTrackIds.collectAsStateWithLifecycle()
     val totalBytesUsed by viewModel.totalBytesUsed.collectAsStateWithLifecycle()
@@ -206,11 +207,12 @@ internal fun OrchardNavigation(
                     SoniqraHomeFilterState.current = SoniqraHomeFilter.VIDEOS
                     nav.openTopLevel(Routes.HOME)
                 },
+                onDownloads = { nav.navigate(Routes.DOWNLOADS) },
             )
         }
         composable(Routes.DOWNLOADS) {
             dev.sfg.orchard.mobile.ui.screens.DownloadsScreen(
-                downloads = downloadsList,
+                downloads = downloadsList + videoDownloads,
                 totalBytesUsed = totalBytesUsed,
                 onPlay = { viewModel.play(it, "Downloads") },
                 onRemoveDownload = viewModel::removeDownload,

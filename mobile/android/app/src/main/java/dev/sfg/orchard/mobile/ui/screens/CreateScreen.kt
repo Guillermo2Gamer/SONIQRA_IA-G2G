@@ -21,6 +21,7 @@ fun CreateScreen(
     onCreatePlaylist: (String) -> Unit,
     onDjIa: () -> Unit,
     onVideos: () -> Unit,
+    onDownloads: () -> Unit = {},
 ) {
     var title by remember { mutableStateOf("") }
     var created by remember { mutableStateOf(false) }
@@ -50,6 +51,7 @@ fun CreateScreen(
         if (created) Text(tr("Playlist creada.", "Playlist created."), color = LocalAccent.current, fontWeight = FontWeight.Bold)
         CreateOption(tr("Mezcla DJ IA", "DJ IA mix"), tr("Una mezcla para ti según tu música.", "A mix for you from your music."), onDjIa)
         CreateOption(tr("Videos de YouTube", "YouTube videos"), tr("Ver videos con la interfaz SONIQRA.", "Watch videos in the SONIQRA interface."), onVideos)
+        CreateOption(tr("Descargas", "Downloads"), tr("Progreso y canciones/videos descargados.", "Progress and downloaded songs/videos."), onDownloads)
     }
 }
 
