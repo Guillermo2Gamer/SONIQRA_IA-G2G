@@ -118,6 +118,8 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     val nonMusicSkip = remember(viewModel) {
         dev.sfg.orchard.mobile.ui.components.NonMusicSkip(nonMusicSegment, viewModel::skipNonMusic)
     }
+    val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+    val videoDownloads by viewModel.videoDownloads.collectAsStateWithLifecycle()
     val qobuzStatus by viewModel.qobuzStatus.collectAsStateWithLifecycle()
     val bestMixJob by viewModel.bestMixJob.collectAsStateWithLifecycle()
     val maxActive by viewModel.maxActive.collectAsStateWithLifecycle()
@@ -311,17 +313,41 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             Box(Modifier.fillMaxSize().then(gamepadKeys)) {
                 if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopStart).zIndex(50f))
                 // Mini island on the notch, portrait only; status pill stays put.
+                // Its outline only turns green while a download runs, filling
+                // with the download progress; when the download finishes (or
+                // none is running) the outline returns to the theme accent.
+                // It never follows the song progress.
                 if (!chromeHidden && !isFoldable && !playerOpen) {
-                    playerPlayback.currentTrack?.let { track ->
-                        val duration = playerPlayback.durationMs.takeIf { it > 0 } ?: track.durationMs
+                    val activeDownloads = (downloads.values + videoDownloads)
+                        .filter { it.isDownloading }
+                    val downloadProgress: Float? = if (activeDownloads.isEmpty()) {
+                        null
+                    } else {
+                        val totalBytes = activeDownloads.sumOf { it.totalBytes }
+                        if (totalBytes > 0) {
+                            (activeDownloads.sumOf { it.bytesDownloaded }.toFloat() / totalBytes)
+                                .coerceIn(0f, 1f)
+                        } else {
+                            activeDownloads.map { it.progress.coerceIn(0f, 1f) }.average().toFloat()
+                        }
+                    }
+                    val islandTrack = playerPlayback.currentTrack
+                        ?: activeDownloads.firstOrNull()?.track
+                    islandTrack?.let { track ->
                         dev.sfg.orchard.mobile.ui.components.SoniqraMiniIsland(
                             title = track.title,
                             artworkUrl = track.artworkUrl,
-                            progress = if (duration > 0) {
-                                playbackClock.value.positionMs.toFloat() / duration.toFloat()
-                            } else 0f,
+                            downloadProgress = downloadProgress,
                             isPlaying = playerPlayback.isPlaying,
-                            onClick = { playerOpen = true },
+                            onClick = {
+                                if (downloadProgress != null) {
+                                    navController.navigate(Routes.DOWNLOADS) {
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    playerOpen = true
+                                }
+                            },
                             modifier = Modifier.align(Alignment.TopCenter).zIndex(51f),
                         )
                     }

@@ -1,6 +1,7 @@
 package dev.sfg.orchard.mobile.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,7 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,24 +37,53 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
-private val IslandGreen = Color(0xFF1ED760)
+private val IslandDownloadGreen = Color(0xFF1ED760)
 
 /**
- * Mini island centered on the notch (portrait only, wired by the caller):
- * a black pill whose green outline fills up with playback progress.
+ * Mini island centered on the notch (portrait only, wired by the caller).
+ *
+ * Only the outline turns green, and only while a download is running: the
+ * green segment fills with the download progress (never the song progress).
+ * When no download is active — including right after one finishes — the
+ * whole outline goes back to the chosen theme accent colour.
  * It overlays the top center and never moves the status pill.
  */
 @Composable
 fun SoniqraMiniIsland(
     title: String,
     artworkUrl: String,
-    progress: Float,
+    /** Aggregate download progress 0f..1f, or null when nothing is downloading. */
+    downloadProgress: Float?,
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(450), label = "IslandProgress")
+    val accent = LocalAccent.current
+    val downloading = downloadProgress != null
+    // While downloading the segment tracks the download; once it finishes the
+    // outline completes and its colour eases back to the theme accent.
+    // A fresh download snaps to its real progress instead of sweeping back
+    // down from the completed outline.
+    val animatedProgress = remember { Animatable(1f) }
+    var wasDownloading by remember { mutableStateOf(false) }
+    LaunchedEffect(downloadProgress) {
+        val justStarted = downloading && !wasDownloading
+        wasDownloading = downloading
+        val target = (downloadProgress ?: 1f).coerceIn(0f, 1f)
+        if (justStarted) {
+            animatedProgress.snapTo(target)
+        } else {
+            animatedProgress.animateTo(target, tween(450))
+        }
+    }
+    val animated = animatedProgress.value
+    val segmentColor by animateColorAsState(
+        targetValue = if (downloading) IslandDownloadGreen else accent,
+        animationSpec = tween(450),
+        label = "IslandOutlineColor",
+    )
     Box(
         modifier
             .padding(top = 6.dp)
@@ -65,15 +99,16 @@ fun SoniqraMiniIsland(
             val inset = stroke / 2f
             val rectSize = Size(size.width - stroke, size.height - stroke)
             val radius = CornerRadius(size.height / 2f, size.height / 2f)
-            // Faint full outline underneath.
+            // Faint theme outline underneath, so the green has somewhere to fill.
             drawRoundRect(
-                color = IslandGreen.copy(alpha = 0.22f),
+                color = accent.copy(alpha = 0.30f),
                 topLeft = Offset(inset, inset),
                 size = rectSize,
                 cornerRadius = radius,
                 style = Stroke(stroke),
             )
-            // Green outline segment = progress.
+            // Outline segment: green download progress while downloading,
+            // the full theme outline when idle/finished.
             val path = Path().apply {
                 addRoundRect(
                     androidx.compose.ui.geometry.RoundRect(
@@ -87,7 +122,7 @@ fun SoniqraMiniIsland(
             measure.setPath(path, false)
             val segment = Path()
             if (measure.getSegment(0f, measure.length * animated, segment, true)) {
-                drawPath(segment, IslandGreen, style = Stroke(stroke))
+                drawPath(segment, segmentColor, style = Stroke(stroke))
             }
         }
         Row(
@@ -105,13 +140,23 @@ fun SoniqraMiniIsland(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (isPlaying) "${(animated * 100).toInt()}%" else "❚❚",
-                color = IslandGreen,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
+            if (downloading) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "↓ ${(animated * 100).toInt()}%",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            } else if (!isPlaying) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "❚❚",
+                    color = accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
         }
     }
 }
