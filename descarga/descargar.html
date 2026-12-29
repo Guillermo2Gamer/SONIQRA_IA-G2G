@@ -30,8 +30,14 @@ button{width:100%;margin-top:20px;border:0;border-radius:18px;padding:17px 20px;
 </main>
 <script>
 const BASE='https://raw.githubusercontent.com/Guillermo2Gamer/SONIQRA_IA-G2G/main/descarga/';
-const SHA='ba65280442f7a0c650698f7dd1d11e4f776580e9e76c87cb53c419851a9ae07c';
-const PARTS=Array.from({length:64},(_,i)=>'SONIQRA-IA-fija-ba652804.apk.b64.'+String(i+1).padStart(2,'0'));
+let SHA=null,PARTS=[],EXPECTED_SIZE=null;
+async function loadManifest(){
+  const res=await fetch(BASE+'soniqra-version.json?t='+Date.now(),{cache:'no-store'});
+  if(!res.ok)throw new Error('No pude leer el manifiesto de descarga');
+  const m=await res.json();
+  if(!m.sha256||!Array.isArray(m.parts)||!m.parts.length)throw new Error('Manifiesto de descarga incompleto');
+  SHA=m.sha256;PARTS=m.parts;EXPECTED_SIZE=m.size||null;
+}
 const $=id=>document.getElementById(id);
 function setProgress(pct,msg){$('fill').style.width=Math.max(0,Math.min(100,pct))+'%';if(msg)$('status').textContent=msg}
 function b64ToBytes(text){const bin=atob(text.replace(/\s+/g,''));const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes}
@@ -39,16 +45,19 @@ async function sha256Hex(bytes){if(!crypto?.subtle)return null;const d=await cry
 async function downloadApk(){
   const btn=$('download');btn.disabled=true;$('status').className='';
   try{
+    setProgress(2,'Leyendo manifiesto fresco…');
+    await loadManifest();
     const chunks=[];let total=0;
     for(let i=0;i<PARTS.length;i++){
       setProgress(5+(i/PARTS.length)*70,`Descargando parte ${i+1} de ${PARTS.length}…`);
-      const res=await fetch(BASE+PARTS[i],{cache:'no-store'});
+      const res=await fetch(BASE+PARTS[i]+'?t='+Date.now(),{cache:'no-store'});
       if(!res.ok)throw new Error('Falló la parte '+(i+1));
       const bytes=b64ToBytes(await res.text());chunks.push(bytes);total+=bytes.length;
       setProgress(5+((i+1)/PARTS.length)*70,`Parte ${i+1} de ${PARTS.length} lista…`);
     }
     const apk=new Uint8Array(total);let offset=0;
     for(const chunk of chunks){apk.set(chunk,offset);offset+=chunk.length}
+    if(EXPECTED_SIZE&&total!==EXPECTED_SIZE)throw new Error('El tamaño no coincide. Intenta de nuevo en un minuto.');
     if(apk[0]!==0x50||apk[1]!==0x4b)throw new Error('El archivo reconstruido no parece un APK');
     setProgress(82,'Verificando SHA-256…');
     const hash=await sha256Hex(apk);
