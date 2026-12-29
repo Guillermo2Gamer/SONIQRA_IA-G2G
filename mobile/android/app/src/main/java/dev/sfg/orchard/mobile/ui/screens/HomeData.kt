@@ -66,6 +66,9 @@ class HomeActions(
     val fetchVideoSection: (suspend (String) -> List<CatalogItem>)? = null,
     val downloadAudio: ((Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     val downloadVideo: ((Track, Int) -> Unit)? = null,
+    /** Native video streams for the YouTube space player. */
+    val resolveVideoStream: (suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)? = null,
+    val pauseMusic: (() -> Unit)? = null,
 )
 
 /** Normal-YouTube feed: the account's subscriptions first, then home suggestions. */

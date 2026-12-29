@@ -375,6 +375,23 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         }
     }.getOrDefault(emptyList())
 
+    /**
+     * Native picture+sound streams for a normal-YouTube video, resolved by
+     * the same InnerTube resolver downloads use. Null when YouTube will not
+     * give a stream for it; the UI then tries the next source.
+     */
+    suspend fun resolveVideoStream(
+        videoId: String,
+        maxHeight: Int,
+    ): dev.sfg.orchard.mobile.playback.VideoStreams? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { graph.streams.resolveVideo(videoId, maxHeight) }.getOrNull()
+        }
+
+    /** Pauses the music so a video's own sound never overlaps it. */
+    fun pausePlayback() =
+        transport.remoteOrLocal({ graph.connect.command("pause") }, local::pause)
+
     fun downloadAudioQuality(track: Track, quality: AudioQuality) {
         updateSettings(settings.value.copy(audioQuality = quality, cellularAudioQuality = quality))
         downloadTrack(track)

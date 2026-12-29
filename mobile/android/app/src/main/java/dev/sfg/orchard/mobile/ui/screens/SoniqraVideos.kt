@@ -42,6 +42,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.OutlinedTextField
@@ -82,6 +84,8 @@ internal fun SoniqraVideosSpace(
     onFetchSection: (suspend (String) -> List<CatalogItem>)? = null,
     onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)? = null,
+    onResolveVideo: (suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)? = null,
+    onPauseMusic: (() -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
@@ -126,6 +130,7 @@ internal fun SoniqraVideosSpace(
     var watchLaterVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
     var libraryLoading by remember { mutableStateOf(false) }
     LaunchedEffect(videoTab) {
+        if (videoTab == 2) onPauseMusic?.invoke()
         if (videoTab == 2 && !shortsLoaded && onFetchSection != null) {
             shortsLoading = true
             shorts = runCatching { onFetchSection("shorts") }.getOrDefault(emptyList())
@@ -181,11 +186,13 @@ internal fun SoniqraVideosSpace(
     // one was tapped so the player opens there and only there.
     var playingFromRelevant by remember { mutableStateOf(false) }
     fun play(item: CatalogItem.Song, fromRelevant: Boolean = false) {
+        onPauseMusic?.invoke()
         playingId = videoEmbedId(item)
         playingFromRelevant = fromRelevant
     }
     var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
 
+    CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         if (openChannel != null) {
             // Channel view header: back, avatar and name. Search/feed state
@@ -421,7 +428,11 @@ internal fun SoniqraVideosSpace(
         }
         Spacer(Modifier.height(190.dp))
     }
+    }
 }
+
+private val LocalVideoResolver =
+    compositionLocalOf<(suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)?> { null }
 
 private fun videoEmbedId(item: CatalogItem.Song): String =
     item.track.musicVideoId.ifBlank { item.track.id }
@@ -459,7 +470,12 @@ private fun ShortsFeed(
                 val item = shorts[page]
                 Box(Modifier.fillMaxSize()) {
                     if (page == pagerState.currentPage) {
-                        YouTubeEmbedPlayer(videoEmbedId(item), Modifier.fillMaxSize())
+                        NativeVideoPlayer(
+                            videoEmbedId(item),
+                            Modifier.fillMaxSize(),
+                            loop = true,
+                            showControls = false,
+                        )
                     } else {
                         ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 18, pixels = 720)
                     }
@@ -705,7 +721,7 @@ private fun AccountVideoSection(
 @Composable
 private fun InlineVideoPlayer(item: CatalogItem.Song) {
     Column {
-        YouTubeEmbedPlayer(videoEmbedId(item))
+        NativeVideoPlayer(videoEmbedId(item))
         Text(
             item.title,
             color = CanopyColors.Text,
@@ -937,6 +953,186 @@ private fun VideoCard(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) { Text("⬇ Descargar", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
     }
+}
+
+/**
+ * Native playback inside SONIQRA: picture and soundtrack streams from the
+ * same InnerTube resolver downloads use, merged in ExoPlayer. The YouTube
+ * embed is only a fallback the user can ask for, because embeds answer
+ * many normal videos with error 152 ("video no disponible") even when the
+ * video itself plays fine. Sources are tried in order (720p, 360p, 1080p);
+ * if none works the user gets a clear message, never YouTube's error page.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun NativeVideoPlayer(
+    videoId: String,
+    modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+    loop: Boolean = false,
+    showControls: Boolean = true,
+) {
+    val resolver = LocalVideoResolver.current
+    val context = LocalContext.current
+    val heights = remember { listOf(720, 360, 1080) }
+    var attempt by remember(videoId) { mutableStateOf(0) }
+    var streams by remember(videoId) {
+        mutableStateOf<dev.sfg.orchard.mobile.playback.VideoStreams?>(null)
+    }
+    var failed by remember(videoId) { mutableStateOf(false) }
+    var showEmbed by remember(videoId) { mutableStateOf(false) }
+
+    LaunchedEffect(videoId, attempt) {
+        if (resolver == null) {
+            failed = true
+            return@LaunchedEffect
+        }
+        streams = null
+        val resolved = runCatching { resolver(videoId, heights[attempt]) }.getOrNull()
+        if (resolved != null && resolved.picture.url.isNotBlank()) {
+            streams = resolved
+        } else if (attempt < heights.lastIndex) {
+            attempt++
+        } else {
+            failed = true
+        }
+    }
+
+    val player = remember(videoId) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+            repeatMode = if (loop) {
+                androidx.media3.common.Player.REPEAT_MODE_ONE
+            } else {
+                androidx.media3.common.Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    // A playback error moves to the next source instead of dying on screen.
+    DisposableEffect(player, attempt) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (attempt < heights.lastIndex) attempt++ else failed = true
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    LaunchedEffect(streams) {
+        val current = streams ?: return@LaunchedEffect
+        player.setMediaSource(mergedVideoSource(context, current))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    Box(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            showEmbed -> YouTubeEmbedPlayer(videoId, Modifier.fillMaxSize())
+            failed -> Column(
+                Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    tr(
+                        "Este video no se pudo reproducir aquí. Puede que YouTube no lo deje ver fuera de su app.",
+                        "This video could not play here. YouTube may not allow it outside its app.",
+                    ),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp))
+                            .background(LocalAccent.current)
+                            .soniqraFocus(RoundedCornerShape(999.dp))
+                            .clickable { failed = false; attempt = 0 }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            tr("Reintentar", "Retry"),
+                            color = Color.Black,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .soniqraFocus(RoundedCornerShape(999.dp))
+                            .clickable { showEmbed = true }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            tr("Probar reproductor de YouTube", "Try YouTube player"),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+            streams == null -> Text(
+                tr("Cargando video…", "Loading video…"),
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            else -> AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    androidx.media3.ui.PlayerView(ctx).apply {
+                        this.player = player
+                        useController = showControls
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { view -> view.player = player },
+            )
+        }
+    }
+}
+
+/** Picture + soundtrack as one source, with the resolver's own headers. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun mergedVideoSource(
+    context: android.content.Context,
+    streams: dev.sfg.orchard.mobile.playback.VideoStreams,
+): androidx.media3.exoplayer.source.MediaSource {
+    fun part(stream: dev.sfg.orchard.mobile.playback.ResolvedStream) =
+        androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+            androidx.media3.datasource.ResolvingDataSource.Factory(
+                androidx.media3.datasource.DefaultDataSource.Factory(
+                    context,
+                    androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                        .setDefaultRequestProperties(stream.requestHeaders)
+                        .setUserAgent(stream.userAgent),
+                ),
+            ) { spec ->
+                // Bounded ranges, like the main player: an open-ended
+                // googlevideo request is answered at dial-up speed.
+                if (spec.length == androidx.media3.common.C.LENGTH_UNSET.toLong() &&
+                    stream.contentLength > spec.position
+                ) {
+                    spec.subrange(0, stream.contentLength - spec.position)
+                } else {
+                    spec
+                }
+            },
+        ).createMediaSource(
+            androidx.media3.common.MediaItem.fromUri(stream.url),
+        )
+    return androidx.media3.exoplayer.source.MergingMediaSource(
+        true,
+        true,
+        part(streams.picture),
+        part(streams.sound),
+    )
 }
 
 @SuppressLint("SetJavaScriptEnabled")

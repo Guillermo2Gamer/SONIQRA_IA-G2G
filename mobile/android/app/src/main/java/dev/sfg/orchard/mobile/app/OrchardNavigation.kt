@@ -164,6 +164,8 @@ internal fun OrchardNavigation(
                         fetchVideoSection = viewModel::videoSection,
                         downloadAudio = viewModel::downloadAudioQuality,
                         downloadVideo = viewModel::downloadVideoFile,
+                        resolveVideoStream = viewModel::resolveVideoStream,
+                        pauseMusic = viewModel::pausePlayback,
                     ),
                 )
             )
