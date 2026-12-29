@@ -155,6 +155,7 @@ fun NowPlayingArtworkCard(
                         url = outTrack.artworkUrl,
                         description = "Artwork for ${outTrack.title}",
                         modifier = Modifier.fillMaxSize(),
+                        pixels = 1440,
                     )
                     SquareAnimatedArtwork(
                         track = outTrack,
@@ -203,6 +204,7 @@ fun NowPlayingArtworkCard(
                         url = inTrack.artworkUrl,
                         description = "Artwork for ${inTrack.title}",
                         modifier = Modifier.fillMaxSize(),
+                        pixels = 1440,
                     )
                     SquareAnimatedArtwork(
                         track = inTrack,
@@ -220,8 +222,19 @@ fun NowPlayingArtworkCard(
                 if (instantTrackChange) {
                     EnterTransition.None togetherWith ExitTransition.None
                 } else {
-                    (fadeIn(tween(500)) + scaleIn(initialScale = 0.92f, animationSpec = tween(500)))
-                        .togetherWith(fadeOut(tween(400)) + scaleOut(targetScale = 1.05f, animationSpec = tween(400)))
+                    (fadeIn(tween(620)) + scaleIn(
+                        initialScale = 0.90f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.82f, stiffness = 240f,
+                        ),
+                    )).togetherWith(
+                        fadeOut(tween(460)) + scaleOut(
+                            targetScale = 1.06f,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = 0.9f, stiffness = 260f,
+                            ),
+                        ),
+                    )
                 }
             },
             label = "NowPlayingArtworkCardTransition",
@@ -246,6 +259,7 @@ fun NowPlayingArtworkCard(
                     url = currentTrack.artworkUrl,
                     description = "Artwork for ${currentTrack.title}",
                     modifier = Modifier.fillMaxSize(),
+                    pixels = 1440,
                 )
                 SquareAnimatedArtwork(
                     track = currentTrack,

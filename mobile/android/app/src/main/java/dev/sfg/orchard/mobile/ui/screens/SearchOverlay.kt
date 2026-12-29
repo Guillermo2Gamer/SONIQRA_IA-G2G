@@ -70,6 +70,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import dev.sfg.orchard.mobile.ui.components.hasGamepad
+import dev.sfg.orchard.mobile.ui.components.soniqraFocus
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -141,14 +150,20 @@ internal fun SearchOverlay(
     youtubeCatalog: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(open, modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+    AnimatedVisibility(open, modifier, enter = fadeIn(tween(260)) + androidx.compose.animation.slideInVertically(tween(320)) { -it / 12 }, exit = fadeOut(tween(180)) + androidx.compose.animation.slideOutVertically(tween(220)) { -it / 12 }) {
         BackHandler(onBack = actions.onClose)
         val keyboard = LocalSoftwareKeyboardController.current
         val focus = remember { FocusRequester() }
-        // Focus first, ask questions never: the field is the only thing here worth tapping.
+        // Touch: focus first, keyboard up. Gamepad: do NOT grab the text
+        // field or raise the IME — that trapped the D-pad and the controller
+        // stopped responding on Buscar. The bar itself takes focus instead
+        // (see SearchBar) and A/center enters editing.
+        val gamepad = remember { hasGamepad() }
         LaunchedEffect(Unit) {
-            focus.requestFocus()
-            keyboard?.show()
+            if (!gamepad) {
+                focus.requestFocus()
+                keyboard?.show()
+            }
         }
         // The IME outlives the composable otherwise and hovers over the screen we just revealed.
         DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
@@ -166,7 +181,7 @@ internal fun SearchOverlay(
                     .imePadding()
                     .padding(start = 12.dp, end = 12.dp, top = 12.dp),
             ) {
-                SearchBar(query, actions, focus, youtubeCatalog)
+                SearchBar(query, actions, focus, youtubeCatalog, gamepad)
                 Spacer(Modifier.height(8.dp))
                 SearchPanel(
                     query, state, history, downloadedTrackIds, downloadingTrackIds, actions,
@@ -179,13 +194,23 @@ internal fun SearchOverlay(
 }
 
 @Composable
-private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequester, youtubeCatalog: Boolean) {
+private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequester, youtubeCatalog: Boolean, gamepad: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
+    val barFocus = remember { FocusRequester() }
+    val focusManagerRef = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(gamepad) { if (gamepad) barFocus.requestFocus() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
                 .height(48.dp)
+                .soniqraFocus(BoxShape)
+                .focusRequester(barFocus)
+                .clickable {
+                    focus.requestFocus()
+                    keyboard?.show()
+                }
                 .clip(BoxShape)
                 .background(if (focused) BoxFocused else BoxIdle)
                 .border(1.dp, if (focused) SettingsStyle.Sage.copy(alpha = 0.6f) else BoxBorder, BoxShape)
@@ -206,7 +231,18 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
                     cursorBrush = SolidColor(SettingsStyle.Sage),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { actions.onSubmit(query) }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                        .onFocusChanged { focused = it.isFocused }
+                        .onPreviewKeyEvent { event ->
+                            val focusManager = focusManagerRef
+                            if (event.type == KeyEventType.KeyDown && focusManager != null) {
+                                when (event.key) {
+                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                    else -> false
+                                }
+                            } else false
+                        },
                 )
             }
             if (query.isNotEmpty()) {
@@ -225,7 +261,7 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
             IdentifySongButton { value -> actions.onQueryChange(value); actions.onSubmit(value) }
         }
         Box(
-            Modifier.height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = actions.onClose).padding(horizontal = 12.dp),
+            Modifier.height(48.dp).soniqraFocus(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).clickable(onClick = actions.onClose).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("Cancelar", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = BoxText)

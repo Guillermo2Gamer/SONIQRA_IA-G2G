@@ -82,15 +82,15 @@ fun HomeScreen(data: HomeData) {
     val downloadedTracks = data.downloadedTracks
     val homeFilter = SoniqraHomeFilterState.current
     var podcastSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
-    var videoSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
+    var videoFeed by remember { mutableStateOf(VideoFeed()) }
     var videosLoading by remember { mutableStateOf(false) }
     LaunchedEffect(homeFilter) {
         if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isEmpty()) {
             podcastSuggestions = actions.fetchPodcasts?.invoke().orEmpty()
         }
-        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoSuggestions.isEmpty()) {
+        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoFeed.home.isEmpty() && videoFeed.subscriptions.isEmpty()) {
             videosLoading = true
-            videoSuggestions = actions.fetchVideos?.invoke().orEmpty()
+            videoFeed = actions.fetchVideos?.invoke() ?: VideoFeed()
             videosLoading = false
         }
     }
@@ -214,9 +214,8 @@ fun HomeScreen(data: HomeData) {
             if (homeFilter == SoniqraHomeFilter.VIDEOS) {
                 item {
                     SoniqraVideosSpace(
-                        items = videoSuggestions,
+                        feed = videoFeed,
                         loading = videosLoading,
-                        onBackToMusic = { SoniqraHomeFilterState.current = SoniqraHomeFilter.TODO },
                         onSearch = actions.searchVideos,
                         onDownloadAudio = actions.downloadAudio,
                         onDownloadVideo = actions.downloadVideo,
