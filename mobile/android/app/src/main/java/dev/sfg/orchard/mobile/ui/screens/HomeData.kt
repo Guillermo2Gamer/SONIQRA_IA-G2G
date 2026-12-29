@@ -58,6 +58,8 @@ class HomeActions(
     val fetchPodcasts: (suspend () -> List<CatalogItem>)? = null,
     val fetchVideos: (suspend () -> VideoFeed)? = null,
     val searchVideos: (suspend (String) -> VideoSearch)? = null,
+    /** Opens a YouTube channel by id: (channelId, channelName) -> its videos. */
+    val fetchChannelVideos: (suspend (String, String) -> List<CatalogItem>)? = null,
     val downloadAudio: ((Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     val downloadVideo: ((Track, Int) -> Unit)? = null,
 )

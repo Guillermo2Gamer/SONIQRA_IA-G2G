@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,6 +64,8 @@ internal fun SoniqraVideosSpace(
     feed: VideoFeed,
     loading: Boolean,
     onSearch: (suspend (String) -> VideoSearch)? = null,
+    /** Opens a channel by id: (channelId, channelName) -> its videos. */
+    onOpenChannel: (suspend (String, String) -> List<CatalogItem>)? = null,
     onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)? = null,
 ) {
@@ -84,11 +87,68 @@ internal fun SoniqraVideosSpace(
     }
     val videos = (searched ?: feed.home).filterIsInstance<CatalogItem.Song>()
     val subscriptionVideos = if (searched == null) feed.subscriptions.filterIsInstance<CatalogItem.Song>() else emptyList()
+    // Open channel: tapping a channel enters it for real (by channelId),
+    // it no longer just searches the channel's name again.
+    var openChannel by remember { mutableStateOf<CatalogItem.Performer?>(null) }
+    var channelVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
+    var channelLoading by remember { mutableStateOf(false) }
+    fun enterChannel(channel: CatalogItem.Performer) {
+        val fetch = onOpenChannel ?: return
+        openChannel = channel
+        channelVideos = emptyList()
+        channelLoading = true
+        scope.launch {
+            val result = runCatching { fetch(channel.artist.id, channel.title) }
+                .getOrDefault(emptyList())
+            // Ignore a late answer if the user already went back / elsewhere.
+            if (openChannel?.artist?.id == channel.artist.id) {
+                channelVideos = result.filterIsInstance<CatalogItem.Song>()
+                channelLoading = false
+            }
+        }
+    }
+    fun leaveChannel() {
+        openChannel = null
+        channelVideos = emptyList()
+        channelLoading = false
+    }
+    BackHandler(enabled = openChannel != null) { leaveChannel() }
     var playingId by remember { mutableStateOf<String?>(null) }
     var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
-    val playing = (subscriptionVideos + videos).firstOrNull { videoEmbedId(it) == playingId }
+    val playing = (channelVideos + subscriptionVideos + videos).firstOrNull { videoEmbedId(it) == playingId }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        if (openChannel != null) {
+            // Channel view header: back, avatar and name. Search/feed state
+            // underneath is untouched, so Volver returns exactly there.
+            val channel = openChannel!!
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .soniqraFocus(RoundedCornerShape(999.dp))
+                        .clickable { leaveChannel() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) { Text("← Volver", color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
+            ) {
+                ArtworkTile(channel.artworkUrl, channel.title, Modifier.size(64.dp).clip(CircleShape), 999)
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text(
+                        channel.title,
+                        color = CanopyColors.Text,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("Videos del canal", color = CanopyColors.MutedStrong, fontSize = 13.sp)
+                }
+            }
+        } else {
         Text(
             "Tus suscripciones y videos para ti. Toca uno y se reproduce aquí.",
             color = CanopyColors.MutedStrong,
@@ -130,7 +190,7 @@ internal fun SoniqraVideosSpace(
                     Column(
                         Modifier.size(width = 76.dp, height = 104.dp)
                             .soniqraFocus(RoundedCornerShape(14.dp))
-                            .clickable { query = channel.title; runSearch(channel.title) },
+                            .clickable { enterChannel(channel) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         ArtworkTile(channel.artworkUrl, channel.title, Modifier.size(56.dp).clip(CircleShape), 999)
@@ -139,6 +199,7 @@ internal fun SoniqraVideosSpace(
                     }
                 }
             }
+        }
         }
         Spacer(Modifier.height(14.dp))
 
@@ -197,6 +258,21 @@ internal fun SoniqraVideosSpace(
         }
 
         when {
+            openChannel != null && channelLoading -> Text(
+                "Cargando videos del canal…",
+                color = CanopyColors.MutedStrong,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            openChannel != null && channelVideos.isEmpty() -> Text(
+                "No salieron videos de este canal todavía. Toca Volver e inténtalo otra vez.",
+                color = CanopyColors.MutedStrong,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            openChannel != null -> VideoGrid(channelVideos, playingId, onDownload = { downloadFor = it }) {
+                playingId = videoEmbedId(it)
+            }
             (loading || searching) && videos.isEmpty() && subscriptionVideos.isEmpty() -> Text(
                 "Cargando videos…",
                 color = CanopyColors.MutedStrong,

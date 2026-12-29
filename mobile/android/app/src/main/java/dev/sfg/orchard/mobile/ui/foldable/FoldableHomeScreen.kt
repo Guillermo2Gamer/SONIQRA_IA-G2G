@@ -107,6 +107,7 @@ fun FoldableHomeScreen(data: HomeData) {
                         feed = videoFeed,
                         loading = videosLoading,
                         onSearch = actions.searchVideos,
+                        onOpenChannel = actions.fetchChannelVideos,
                         onDownloadAudio = actions.downloadAudio,
                         onDownloadVideo = actions.downloadVideo,
                     )

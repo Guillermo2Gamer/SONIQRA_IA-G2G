@@ -347,6 +347,11 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
     }
 
+    /** Opens a normal-YouTube channel by id and returns its videos. */
+    suspend fun channelVideos(channelId: String, channelName: String): List<CatalogItem> =
+        runCatching { graph.youtubeNormal.channelVideos(channelId, channelName) }
+            .getOrDefault(emptyList())
+
     fun downloadAudioQuality(track: Track, quality: AudioQuality) {
         updateSettings(settings.value.copy(audioQuality = quality, cellularAudioQuality = quality))
         downloadTrack(track)

@@ -50,16 +50,40 @@ class YouTubeNormalClient(
             videos.distinctBy { it.stableId }.take(30)
     }
 
-    private suspend fun browse(browseId: String): List<CatalogItem> {
+    /**
+     * Videos of one channel, opened by its real channelId (browse), never by
+     * searching its name. Asks for the channel's Videos tab first and falls
+     * back to the channel page itself if that tab comes back empty.
+     */
+    suspend fun channelVideos(channelId: String, channelName: String = ""): List<CatalogItem> {
+        if (channelId.isBlank()) return emptyList()
+        var videos = browse(channelId, CHANNEL_VIDEOS_PARAMS)
+        if (videos.isEmpty()) videos = browse(channelId)
+        if (channelName.isBlank()) return videos
+        // Channel pages omit the owner on each video; fill it back in so
+        // cards, the player and downloads still name the channel.
+        return videos.map { item ->
+            if (item is CatalogItem.Song && item.track.artist.isBlank()) {
+                CatalogItem.Song(item.track.copy(artist = channelName))
+            } else {
+                item
+            }
+        }
+    }
+
+    private suspend fun browse(browseId: String, params: String? = null): List<CatalogItem> {
         val body = JSONObject()
             .put("context", context())
             .put("browseId", browseId)
+        if (!params.isNullOrBlank()) body.put("params", params)
         val json = post("browse", body) ?: return emptyList()
         val videos = mutableListOf<CatalogItem>()
         walk(json) { obj ->
             // Home/subscriptions shelves use videoRenderer, richItemRenderer
-            // wrapping it, and lockupViewModel on newer responses.
+            // wrapping it, and lockupViewModel on newer responses. Channel
+            // pages also use gridVideoRenderer.
             obj.optJSONObject("videoRenderer")?.let { parseVideo(it)?.let(videos::add) }
+            obj.optJSONObject("gridVideoRenderer")?.let { parseVideo(it)?.let(videos::add) }
             obj.optJSONObject("lockupViewModel")?.let { parseLockup(it)?.let(videos::add) }
         }
         return videos.distinctBy { it.stableId }.take(36)
@@ -220,6 +244,8 @@ class YouTubeNormalClient(
 
     private companion object {
         const val ORIGIN = "https://www.youtube.com"
+        // InnerTube params for a channel's Videos tab.
+        const val CHANNEL_VIDEOS_PARAMS = "EgZ2aWRlb3PyBgQKAjoA"
         // Public InnerTube WEB client key, the same one youtube.com ships.
         const val WEB_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
     }
