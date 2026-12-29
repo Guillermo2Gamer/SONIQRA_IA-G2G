@@ -19,6 +19,8 @@
 
 package dev.sfg.orchard.mobile.ui.screens
 
+import dev.sfg.orchard.mobile.ui.components.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -117,13 +119,13 @@ internal fun ResultRow(item: CatalogItem, subtitle: String, round: Boolean, onCl
     }
 }
 
-private class BrowseEntry(val label: String, val icon: ImageVector, val id: String)
+private class BrowseEntry(val labelEs: String, val labelEn: String, val icon: ImageVector, val id: String)
 
 // Same shelves the old chips opened; browse ids are YouTube Music's own.
 private val browseEntries = listOf(
-    BrowseEntry("New releases", Icons.Rounded.Flare, "FEmusic_new_releases"),
-    BrowseEntry("Charts", Icons.AutoMirrored.Rounded.TrendingUp, "FEmusic_charts"),
-    BrowseEntry("Moods", Icons.Rounded.SentimentSatisfied, "FEmusic_moods_and_genres"),
+    BrowseEntry("Novedades", "New releases", Icons.Rounded.Flare, "FEmusic_new_releases"),
+    BrowseEntry("Listas", "Charts", Icons.AutoMirrored.Rounded.TrendingUp, "FEmusic_charts"),
+    BrowseEntry("Estados de ánimo", "Moods", Icons.Rounded.SentimentSatisfied, "FEmusic_moods_and_genres"),
 )
 
 @Composable
@@ -144,7 +146,7 @@ internal fun BrowseTiles(onOpen: (String) -> Unit) {
             ) {
                 Icon(entry.icon, null, tint = SettingsStyle.TileIcon, modifier = Modifier.size(22.dp))
                 Text(
-                    entry.label,
+                    tr(entry.labelEs, entry.labelEn),
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     color = SettingsStyle.Title,
                     maxLines = 1,

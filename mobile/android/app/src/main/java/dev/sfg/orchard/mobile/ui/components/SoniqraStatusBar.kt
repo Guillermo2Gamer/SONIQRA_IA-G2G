@@ -160,8 +160,10 @@ fun SoniqraStatusBar(
     Box(modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 6.dp)) {
         Box(
             Modifier
-                .then(if (hasIsland) Modifier.fillMaxWidth() else Modifier)
-                .height(38.dp)
+                // Compact: the pill wraps its content instead of spanning
+                // the screen, so it never covers the search bar or headers.
+                .widthIn(max = 560.dp)
+                .height(34.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color.Black.copy(alpha = 0.92f))
                 .then(
@@ -223,8 +225,8 @@ fun SoniqraStatusBar(
                     isPlaying = islandIsPlaying,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .fillMaxWidth()
-                        .padding(start = islandStart, end = 14.dp),
+                        .widthIn(max = 300.dp)
+                        .padding(start = islandStart, end = 12.dp),
                 )
             }
         }

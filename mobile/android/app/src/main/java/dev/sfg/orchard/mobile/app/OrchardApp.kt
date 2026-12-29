@@ -334,8 +334,13 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                             activeDownloads.map { it.progress.coerceIn(0f, 1f) }.average().toFloat()
                         }
                     }
-                    val islandTrack = if (!isFoldable && !playerOpen) {
-                        playerPlayback.currentTrack ?: activeDownloads.firstOrNull()?.track
+                    // The island is only for downloads: showing the current
+                    // song all the time made the pill span the whole width
+                    // and cover the search bar in portrait. While a download
+                    // runs it shows in BOTH orientations (portrait and
+                    // landscape/foldable), compact, inside the same pill.
+                    val islandTrack = if (!playerOpen && downloadProgress != null) {
+                        activeDownloads.firstOrNull()?.track ?: playerPlayback.currentTrack
                     } else {
                         null
                     }

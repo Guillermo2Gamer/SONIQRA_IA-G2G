@@ -78,6 +78,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import dev.sfg.orchard.mobile.ui.components.hasGamepad
+import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.components.soniqraFocus
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -179,7 +180,7 @@ internal fun SearchOverlay(
                     .fillMaxHeight()
                     .statusBarsPadding()
                     .imePadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 54.dp),
             ) {
                 SearchBar(query, actions, focus, youtubeCatalog, gamepad)
                 Spacer(Modifier.height(8.dp))
@@ -221,7 +222,7 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
             Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                 val textStyle = MaterialTheme.typography.bodyLarge.copy(color = BoxText, fontSize = 16.sp)
                 if (query.isEmpty()) {
-                    Text(if (youtubeCatalog) "Canciones, artists, albums" else "Buscar Apple Music", style = textStyle, color = BoxPlaceholder, maxLines = 1)
+                    Text(if (youtubeCatalog) tr("Canciones, artistas, álbumes", "Songs, artists, albums") else tr("Buscar Apple Music", "Search Apple Music"), style = textStyle, color = BoxPlaceholder, maxLines = 1)
                 }
                 BasicTextField(
                     value = query,
@@ -250,11 +251,11 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
                     Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .clickable(onClickLabel = "Clear search") { actions.onQueryChange("") },
+                        .clickable(onClickLabel = tr("Borrar búsqueda", "Clear search")) { actions.onQueryChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(22.dp).background(BoxClear, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, "Clear search", tint = BoxText, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Close, tr("Borrar búsqueda", "Clear search"), tint = BoxText, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -264,7 +265,7 @@ private fun SearchBar(query: String, actions: SearchActions, focus: FocusRequest
             Modifier.height(48.dp).soniqraFocus(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).clickable(onClick = actions.onClose).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Cancelar", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = BoxText)
+            Text(tr("Cancelar", "Cancel"), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = BoxText)
         }
     }
 }
@@ -290,13 +291,13 @@ private fun SearchPanel(
                 LoadState.Loading -> items(4) { TrackRowShimmer() }
                 is LoadState.Content -> results(state.value, query, scope, { scope = it }, downloadedTrackIds, downloadingTrackIds, actions)
                 is LoadState.Empty -> item {
-                    PanelMessage(Icons.Rounded.SearchOff, state.message, "Check the spelling, or try an artist or album name.")
+                    PanelMessage(Icons.Rounded.SearchOff, state.message, tr("Revisa la ortografía o prueba con un artista o álbum.", "Check the spelling, or try an artist or album name."))
                 }
                 is LoadState.Error -> {
-                    item { PanelMessage(Icons.Rounded.CloudOff, "Buscar is unavailable", state.message) }
+                    item { PanelMessage(Icons.Rounded.CloudOff, tr("Buscar no está disponible", "Search is unavailable"), state.message) }
                     item {
                         Text(
-                            "Try again",
+                            tr("Intentar de nuevo", "Try again"),
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                             color = SettingsStyle.Sage,
                             modifier = Modifier.fillMaxWidth().clickable { actions.onSubmit(query) }.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -310,11 +311,11 @@ private fun SearchPanel(
 
 private fun LazyListScope.idle(history: List<String>, actions: SearchActions, youtubeCatalog: Boolean) {
     if (youtubeCatalog) {
-        item { SectionHeading("Browse") }
+        item { SectionHeading(tr("Explorar", "Browse")) }
         item { BrowseTiles(actions.onOpenDetail) }
     }
     if (history.isEmpty()) return
-    item { SectionHeading("Recientes searches", "Clear", actions.onClearHistory) }
+    item { SectionHeading(tr("Búsquedas recientes", "Recent searches"), tr("Borrar", "Clear"), actions.onClearHistory) }
     items(history.size, key = { history[it] }) { index ->
         val value = history[index]
         HistoryRow(
