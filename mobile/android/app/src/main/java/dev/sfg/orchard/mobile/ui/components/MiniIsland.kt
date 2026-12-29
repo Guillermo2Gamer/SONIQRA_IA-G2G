@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,19 +55,35 @@ fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier, c
     // down from the completed outline.
     val animatedProgress = remember { Animatable(1f) }
     var wasDownloading by remember { mutableStateOf(false) }
+    // Green stays until the segment has visibly completed the WHOLE
+    // perimeter (bottom edge included). Downloads report their last tick
+    // below 100% and then vanish, so on finish the segment first fills to
+    // exactly 1f in green and only then eases back to the theme accent —
+    // never a gap at the bottom, never stuck green at 100%.
+    var showGreen by remember { mutableStateOf(false) }
     LaunchedEffect(downloadProgress) {
-        val justStarted = downloading && !wasDownloading
-        wasDownloading = downloading
-        val target = (downloadProgress ?: 1f).coerceIn(0f, 1f)
-        if (justStarted) {
-            animatedProgress.snapTo(target)
+        if (downloading) {
+            val justStarted = !wasDownloading
+            wasDownloading = true
+            showGreen = true
+            val target = (downloadProgress ?: 1f).coerceIn(0f, 1f)
+            if (justStarted) {
+                animatedProgress.snapTo(target)
+            } else {
+                animatedProgress.animateTo(target, tween(450))
+            }
+        } else if (wasDownloading) {
+            wasDownloading = false
+            animatedProgress.animateTo(1f, tween(350))
+            showGreen = false
         } else {
-            animatedProgress.animateTo(target, tween(450))
+            animatedProgress.snapTo(1f)
+            showGreen = false
         }
     }
     val animated = animatedProgress.value
     val segmentColor by animateColorAsState(
-        targetValue = if (downloading) IslandDownloadGreen else accent,
+        targetValue = if (showGreen) IslandDownloadGreen else accent,
         animationSpec = tween(450),
         label = "IslandOutlineColor",
     )
@@ -74,7 +91,10 @@ fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier, c
         val stroke = 2.5.dp.toPx()
         val inset = stroke / 2f
         val rectSize = Size(size.width - stroke, size.height - stroke)
-        val r = cornerRadius?.toPx() ?: (size.height / 2f)
+        // Clamp to the inset rect: a radius past half its height (the pill
+        // default) distorts the arcs and the bottom edge never lines up.
+        val r = (cornerRadius?.toPx() ?: (size.height / 2f))
+            .coerceAtMost(minOf(rectSize.width, rectSize.height) / 2f)
         val radius = CornerRadius(r, r)
         // Faint theme outline underneath, so the green has somewhere to fill.
         drawRoundRect(
@@ -95,11 +115,17 @@ fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier, c
                 ),
             )
         }
-        val measure = PathMeasure()
-        measure.setPath(path, false)
-        val segment = Path()
-        if (measure.getSegment(0f, measure.length * animated, segment, true)) {
-            drawPath(segment, segmentColor, style = Stroke(stroke))
+        if (animated >= 0.999f) {
+            // Completed: draw the full closed perimeter so no join gap is
+            // left anywhere, bottom included.
+            drawPath(path, segmentColor, style = Stroke(stroke))
+        } else {
+            val measure = PathMeasure()
+            measure.setPath(path, false)
+            val segment = Path()
+            if (measure.getSegment(0f, measure.length * animated, segment, true)) {
+                drawPath(segment, segmentColor, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
         }
     }
 }

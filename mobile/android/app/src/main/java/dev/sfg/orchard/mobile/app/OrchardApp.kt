@@ -337,10 +337,13 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 if (!chromeHidden) {
                     // The island is only for downloads: showing the current
                     // song all the time made the pill span the whole width
-                    // and cover the search bar in portrait. While a download
-                    // runs it shows in BOTH orientations (portrait and
-                    // landscape/foldable), compact, inside the same pill.
-                    val islandTrack = if (!playerOpen && downloadProgress != null) {
+                    // and cover the search bar in portrait. In portrait it
+                    // shows compact inside the same pill. In landscape it
+                    // does NOT: there the only download visualisation is the
+                    // sidebar mini player's border filling green, so the
+                    // status pill keeps just clock / Wi-Fi / battery with
+                    // its normal theme outline (no duplicate progress).
+                    val islandTrack = if (!playerOpen && !isFoldable && downloadProgress != null) {
                         activeDownloads.firstOrNull()?.track ?: playerPlayback.currentTrack
                     } else {
                         null

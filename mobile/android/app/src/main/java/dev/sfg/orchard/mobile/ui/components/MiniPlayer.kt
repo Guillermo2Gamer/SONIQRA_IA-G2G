@@ -67,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -97,6 +98,7 @@ import dev.sfg.orchard.mobile.ui.glass.glassPane
 import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 import dev.sfg.orchard.mobile.ui.motion.pressScale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -326,17 +328,32 @@ fun MiniPlayer(
                 }
             }
 
-            // Horizontal/sidebar: the mini player's own border fills green
-            // with the download progress (same outline as the island), and
-            // returns to the theme accent when the download finishes.
-            if (expanded && downloadProgress != null) {
+            // Horizontal/sidebar: the mini player's own border is the ONLY
+            // download visualisation in landscape — it fills green with the
+            // progress and returns to the theme accent when the download
+            // finishes. It stays mounted briefly after the progress turns
+            // null so the segment can complete the whole perimeter
+            // (bottom included) in green before easing back to the theme;
+            // unmounting at the last <100% tick left the bottom unfilled.
+            var downloadOutlineVisible by remember { mutableStateOf(false) }
+            LaunchedEffect(downloadProgress) {
+                if (downloadProgress != null) {
+                    downloadOutlineVisible = true
+                } else if (downloadOutlineVisible) {
+                    delay(1_100)
+                    downloadOutlineVisible = false
+                }
+            }
+            if (expanded && downloadOutlineVisible) {
                 IslandPillOutline(downloadProgress, Modifier.matchParentSize(), cornerRadius = 20.dp)
-                Text(
-                    text = "↓ ${(downloadProgress.coerceIn(0f, 1f) * 100).toInt()}%",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 12.dp),
-                )
+                if (downloadProgress != null) {
+                    Text(
+                        text = "↓ ${(downloadProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 12.dp),
+                    )
+                }
             }
 
             // Bottom progress bar, which picks up the same rainbow as the full player
