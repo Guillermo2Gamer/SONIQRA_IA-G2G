@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,15 +54,14 @@ import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
 /**
- * YouTube space, separate from YouTube Music: its own header, a button back to
- * YouTube Music, real video suggestions and an embedded player that actually
- * plays the video inside SONIQRA's interface.
+ * YouTube space, separate from YouTube Music. The single "YouTube" title and
+ * the single "Música" button live in the Home header; this space only shows
+ * subscriptions, normal-YouTube suggestions, search and the embedded player.
  */
 @Composable
 internal fun SoniqraVideosSpace(
-    items: List<CatalogItem>,
+    feed: VideoFeed,
     loading: Boolean,
-    onBackToMusic: () -> Unit,
     onSearch: (suspend (String) -> VideoSearch)? = null,
     onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)? = null,
@@ -82,33 +82,15 @@ internal fun SoniqraVideosSpace(
             searching = false
         }
     }
-    val videos = (searched ?: items).filterIsInstance<CatalogItem.Song>()
+    val videos = (searched ?: feed.home).filterIsInstance<CatalogItem.Song>()
+    val subscriptionVideos = if (searched == null) feed.subscriptions.filterIsInstance<CatalogItem.Song>() else emptyList()
     var playingId by remember { mutableStateOf<String?>(null) }
     var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
-    val playing = videos.firstOrNull { videoEmbedId(it) == playingId }
+    val playing = (subscriptionVideos + videos).firstOrNull { videoEmbedId(it) == playingId }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "YouTube",
-                color = CanopyColors.Text,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(LocalAccent.current)
-                    .soniqraFocus(RoundedCornerShape(999.dp))
-                    .clickable(onClick = onBackToMusic)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Text("YouTube Music", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-        }
         Text(
-            "Videos, no solo audio. Toca uno y se reproduce aquí.",
+            "Tus suscripciones y videos para ti. Toca uno y se reproduce aquí.",
             color = CanopyColors.MutedStrong,
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
@@ -215,33 +197,42 @@ internal fun SoniqraVideosSpace(
         }
 
         when {
-            (loading || searching) && videos.isEmpty() -> Text(
+            (loading || searching) && videos.isEmpty() && subscriptionVideos.isEmpty() -> Text(
                 "Cargando videos…",
                 color = CanopyColors.MutedStrong,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 24.dp),
             )
-            videos.isEmpty() -> Text(
+            videos.isEmpty() && subscriptionVideos.isEmpty() -> Text(
                 "No salieron videos todavía. Revisa tu conexión y vuelve a tocar el botón de Videos.",
                 color = CanopyColors.MutedStrong,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 24.dp),
             )
-            else -> BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = if (maxWidth >= 720.dp) 3 else 2
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    videos.chunked(columns).forEach { rowItems ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            rowItems.forEach { item ->
-                                VideoCard(
-                                    item = item,
-                                    selected = videoEmbedId(item) == playingId,
-                                    modifier = Modifier.weight(1f),
-                                    onDownload = { downloadFor = item },
-                                ) { playingId = videoEmbedId(item) }
-                            }
-                            repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                        }
+            else -> Column {
+                if (subscriptionVideos.isNotEmpty()) {
+                    Text(
+                        "Tus suscripciones",
+                        color = CanopyColors.Text,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                    VideoGrid(subscriptionVideos, playingId, onDownload = { downloadFor = it }) {
+                        playingId = videoEmbedId(it)
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                if (videos.isNotEmpty()) {
+                    Text(
+                        if (searched != null) "Resultados" else "Para ti",
+                        color = CanopyColors.Text,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                    VideoGrid(videos, playingId, onDownload = { downloadFor = it }) {
+                        playingId = videoEmbedId(it)
                     }
                 }
             }
@@ -252,6 +243,38 @@ internal fun SoniqraVideosSpace(
 
 private fun videoEmbedId(item: CatalogItem.Song): String =
     item.track.musicVideoId.ifBlank { item.track.id }
+
+
+@Composable
+private fun VideoGrid(
+    videos: List<CatalogItem.Song>,
+    playingId: String?,
+    onDownload: (CatalogItem.Song) -> Unit,
+    onPlay: (CatalogItem.Song) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize(
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.9f, stiffness = 380f,
+        ),
+    )) {
+        val columns = if (maxWidth >= 720.dp) 3 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            videos.chunked(columns).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rowItems.forEach { item ->
+                        VideoCard(
+                            item = item,
+                            selected = videoEmbedId(item) == playingId,
+                            modifier = Modifier.weight(1f),
+                            onDownload = { onDownload(item) },
+                        ) { onPlay(item) }
+                    }
+                    repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun VideoCard(
@@ -273,7 +296,7 @@ private fun VideoCard(
             .padding(4.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
-            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 12)
+            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 12, pixels = 720)
             Box(
                 Modifier
                     .align(Alignment.Center)

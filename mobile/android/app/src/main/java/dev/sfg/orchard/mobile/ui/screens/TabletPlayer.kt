@@ -237,7 +237,7 @@ fun TabletPlayerBody(
                 if (panel == PlayerPanel.LYRICS) {
                     // Lyrics: full blurred cover behind, controls left, lyrics right, no thumbnail.
                     Box(Modifier.fillMaxSize().blur(48.dp)) {
-                        ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0)
+                        ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0, pixels = 1440)
                     }
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)))
                 }

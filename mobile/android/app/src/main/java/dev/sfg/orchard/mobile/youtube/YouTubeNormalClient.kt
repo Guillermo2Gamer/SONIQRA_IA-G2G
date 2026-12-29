@@ -1,0 +1,226 @@
+package dev.sfg.orchard.mobile.youtube
+
+import dev.sfg.orchard.mobile.auth.YouTubeSession
+import dev.sfg.orchard.mobile.model.Artist
+import dev.sfg.orchard.mobile.model.CatalogItem
+import dev.sfg.orchard.mobile.model.MUSIC_VIDEO_TYPE_UGC
+import dev.sfg.orchard.mobile.model.Track
+import java.security.MessageDigest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Normal YouTube (not YouTube Music) through the public InnerTube WEB client,
+ * the same approach Koda-style players use: home feed, the signed-in account's
+ * subscriptions feed and plain video/channel search. Own implementation; no
+ * Koda code. Auth reuses the session the app already captured for YouTube
+ * Music, signed the standard SAPISIDHASH way.
+ */
+class YouTubeNormalClient(
+    private val http: OkHttpClient,
+    private val session: () -> YouTubeSession?,
+) {
+    /** "Para ti" home feed of normal YouTube. */
+    suspend fun home(): List<CatalogItem> = browse("FEwhat_to_watch")
+
+    /** Latest videos from the account's subscriptions; empty when signed out. */
+    suspend fun subscriptions(): List<CatalogItem> {
+        if (session() == null) return emptyList()
+        return browse("FEsubscriptions")
+    }
+
+    suspend fun search(query: String): Pair<List<CatalogItem>, List<CatalogItem>> {
+        val body = JSONObject()
+            .put("context", context())
+            .put("query", query)
+        val json = post("search", body) ?: return emptyList<CatalogItem>() to emptyList()
+        val videos = mutableListOf<CatalogItem>()
+        val channels = mutableListOf<CatalogItem>()
+        walk(json) { obj ->
+            obj.optJSONObject("videoRenderer")?.let { parseVideo(it)?.let(videos::add) }
+            obj.optJSONObject("channelRenderer")?.let { parseChannel(it)?.let(channels::add) }
+        }
+        return channels.distinctBy { it.stableId }.take(10) to
+            videos.distinctBy { it.stableId }.take(30)
+    }
+
+    private suspend fun browse(browseId: String): List<CatalogItem> {
+        val body = JSONObject()
+            .put("context", context())
+            .put("browseId", browseId)
+        val json = post("browse", body) ?: return emptyList()
+        val videos = mutableListOf<CatalogItem>()
+        walk(json) { obj ->
+            // Home/subscriptions shelves use videoRenderer, richItemRenderer
+            // wrapping it, and lockupViewModel on newer responses.
+            obj.optJSONObject("videoRenderer")?.let { parseVideo(it)?.let(videos::add) }
+            obj.optJSONObject("lockupViewModel")?.let { parseLockup(it)?.let(videos::add) }
+        }
+        return videos.distinctBy { it.stableId }.take(36)
+    }
+
+    private fun context(): JSONObject = JSONObject().put(
+        "client",
+        JSONObject()
+            .put("clientName", "WEB")
+            .put("clientVersion", "2.20241201.00.00")
+            .put("hl", "es-419")
+            .put("gl", "MX"),
+    )
+
+    private suspend fun post(endpoint: String, body: JSONObject): JSONObject? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val builder = Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/$endpoint?key=$WEB_KEY&prettyPrint=false")
+                    .header("Content-Type", "application/json")
+                    .header("X-YouTube-Client-Name", "1")
+                    .header("X-YouTube-Client-Version", "2.20241201.00.00")
+                    .header("Origin", ORIGIN)
+                    .header("Referer", "$ORIGIN/")
+                    .post(body.toString().toRequestBody("application/json".toMediaType()))
+                session()?.let { s ->
+                    if (s.cookie.isNotBlank()) {
+                        builder.header("Cookie", s.cookie)
+                        sapisid(s.cookie)?.let { id ->
+                            val ts = System.currentTimeMillis() / 1000
+                            builder.header(
+                                "Authorization",
+                                "SAPISIDHASH ${ts}_${sha1("$ts $id $ORIGIN")}",
+                            )
+                        }
+                        builder.header("X-Goog-AuthUser", s.accountIndex.toString())
+                    }
+                    if (s.visitorData.isNotBlank()) {
+                        builder.header("X-Goog-Visitor-Id", s.visitorData)
+                    }
+                }
+                http.newCall(builder.build()).execute().use { response ->
+                    if (!response.isSuccessful) return@runCatching null
+                    response.body?.string()?.let { JSONObject(it) }
+                }
+            }.getOrNull()
+        }
+
+    private fun sapisid(cookie: String): String? {
+        val map = cookie.split(';').mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) null else part.substring(0, i).trim() to part.substring(i + 1).trim()
+        }.toMap()
+        return map["SAPISID"] ?: map["__Secure-3PAPISID"] ?: map["__Secure-1PAPISID"]
+    }
+
+    private fun sha1(value: String): String =
+        MessageDigest.getInstance("SHA-1").digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    private fun walk(node: Any?, visit: (JSONObject) -> Unit) {
+        when (node) {
+            is JSONObject -> {
+                visit(node)
+                val keys = node.keys()
+                while (keys.hasNext()) walk(node.opt(keys.next()), visit)
+            }
+            is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i), visit)
+        }
+    }
+
+    private fun textOf(obj: JSONObject?, vararg keys: String): String {
+        if (obj == null) return ""
+        for (key in keys) {
+            val value = obj.optJSONObject(key) ?: continue
+            value.optString("simpleText").takeIf(String::isNotBlank)?.let { return it }
+            val runs = value.optJSONArray("runs") ?: continue
+            val joined = buildString {
+                for (i in 0 until runs.length()) append(runs.optJSONObject(i)?.optString("text").orEmpty())
+            }
+            if (joined.isNotBlank()) return joined
+        }
+        return ""
+    }
+
+    private fun bestThumb(thumbnails: JSONArray?): String {
+        if (thumbnails == null) return ""
+        var best = ""
+        var bestWidth = -1
+        for (i in 0 until thumbnails.length()) {
+            val thumb = thumbnails.optJSONObject(i) ?: continue
+            val width = thumb.optInt("width", 0)
+            if (width >= bestWidth) {
+                bestWidth = width
+                best = thumb.optString("url")
+            }
+        }
+        return if (best.startsWith("//")) "https:$best" else best
+    }
+
+    private fun parseVideo(renderer: JSONObject): CatalogItem? {
+        val id = renderer.optString("videoId")
+        if (id.isBlank()) return null
+        val title = textOf(renderer, "title")
+        if (title.isBlank()) return null
+        val channel = textOf(renderer, "ownerText", "shortBylineText", "longBylineText")
+        val thumb = bestThumb(renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+            .ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+        return CatalogItem.Song(
+            Track(
+                id = id,
+                title = title,
+                artist = channel,
+                artworkUrl = thumb,
+                musicVideoType = MUSIC_VIDEO_TYPE_UGC,
+                musicVideoId = id,
+            ),
+        )
+    }
+
+    private fun parseLockup(lockup: JSONObject): CatalogItem? {
+        val id = lockup.optString("contentId")
+        if (id.isBlank() || lockup.optString("contentType") != "LOCKUP_CONTENT_TYPE_VIDEO") return null
+        val metadata = lockup.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")
+        val title = metadata?.optJSONObject("title")?.optString("content").orEmpty()
+        if (title.isBlank()) return null
+        val rows = metadata?.optJSONObject("metadata")
+            ?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")
+        var channel = ""
+        if (rows != null && rows.length() > 0) {
+            val parts = rows.optJSONObject(0)?.optJSONArray("metadataParts")
+            if (parts != null && parts.length() > 0) {
+                channel = parts.optJSONObject(0)?.optJSONObject("text")?.optString("content").orEmpty()
+            }
+        }
+        val sources = lockup.optJSONObject("contentImage")
+            ?.optJSONObject("thumbnailViewModel")?.optJSONObject("image")?.optJSONArray("sources")
+        val thumb = bestThumb(sources).ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+        return CatalogItem.Song(
+            Track(
+                id = id,
+                title = title,
+                artist = channel,
+                artworkUrl = thumb,
+                musicVideoType = MUSIC_VIDEO_TYPE_UGC,
+                musicVideoId = id,
+            ),
+        )
+    }
+
+    private fun parseChannel(renderer: JSONObject): CatalogItem? {
+        val id = renderer.optString("channelId")
+        val title = textOf(renderer, "title")
+        if (id.isBlank() || title.isBlank()) return null
+        val thumb = bestThumb(renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+        return CatalogItem.Performer(Artist(id = id, name = title, artworkUrl = thumb))
+    }
+
+    private companion object {
+        const val ORIGIN = "https://www.youtube.com"
+        // Public InnerTube WEB client key, the same one youtube.com ships.
+        const val WEB_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    }
+}
