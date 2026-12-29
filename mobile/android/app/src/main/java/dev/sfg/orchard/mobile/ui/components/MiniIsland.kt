@@ -45,7 +45,9 @@ private val IslandDownloadGreen = Color(0xFF1ED760)
 @Composable
 fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier) {
     val accent = LocalAccent.current
-    val downloading = downloadProgress != null
+    // At 100% the download is done: outline returns to the theme accent
+    // even if the finished item lingers in the downloads list.
+    val downloading = downloadProgress != null && downloadProgress < 1f
     // While downloading the segment tracks the download; once it finishes the
     // outline completes and its colour eases back to the theme accent.
     // A fresh download snaps to its real progress instead of sweeping back
@@ -131,7 +133,7 @@ fun MiniIslandContent(
         if (downloadProgress != null) {
             Spacer(Modifier.width(7.dp))
             Text(
-                "↓ ${(downloadProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                if (downloadProgress >= 1f) "✓ 100%" else "↓ ${(downloadProgress.coerceIn(0f, 1f) * 100).toInt()}%",
                 color = Color.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,

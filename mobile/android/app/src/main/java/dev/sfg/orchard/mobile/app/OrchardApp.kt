@@ -319,7 +319,10 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 // accent. It never follows the song progress.
                 if (!chromeHidden) {
                     val activeDownloads = (downloads.values + videoDownloads)
-                        .filter { it.isDownloading }
+                        .filter {
+                            it.isDownloading && it.progress < 1f &&
+                                (it.totalBytes <= 0 || it.bytesDownloaded < it.totalBytes)
+                        }
                     val downloadProgress: Float? = if (activeDownloads.isEmpty()) {
                         null
                     } else {

@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -81,7 +84,7 @@ internal fun TrackActionsPopup(
     track: Track,
     onDismiss: () -> Unit,
     // Null where the action does not apply; the now playing player already plays this track,
-    // so it offers no "Play Now" but does offer the queue.
+    // so it offers no tr("Reproducir ahora", "Play Now") but does offer the queue.
     onPlay: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
@@ -101,10 +104,17 @@ internal fun TrackActionsPopup(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = CanopyColors.Surface,
+        // Opaque sheet over a dark scrim: the glass surface was illegible.
+        containerColor = Color(0xFF161616),
+        scrimColor = Color.Black.copy(alpha = 0.80f),
         dragHandle = { BottomSheetDefaults.DragHandle(color = CanopyColors.Muted.copy(alpha = 0.4f)) },
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(
+            Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)
+                // Complete and scrollable in landscape too.
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
             // Track preview header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ArtworkTile(track.artworkUrl, track.title, Modifier.size(52.dp), 10)
@@ -142,71 +152,71 @@ internal fun TrackActionsPopup(
             // Action items cascade in as the sheet rises; slot counts only the rows shown.
             var slot = 0
             onPlay?.let { action ->
-                PopupActionRow(Icons.Rounded.PlayArrow, "Play Now", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.PlayArrow, tr("Reproducir ahora", "Play Now"), slot++) { onDismiss(); action() }
             }
             onPlayNext?.let { action ->
-                PopupActionRow(Icons.Rounded.SkipNext, "Play Next", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.SkipNext, tr("Reproducir siguiente", "Play Next"), slot++) { onDismiss(); action() }
             }
             onAddToQueue?.let { action ->
-                PopupActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to Queue", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, tr("Agregar a la cola", "Add to Queue"), slot++) { onDismiss(); action() }
             }
             LocalStartMix.current?.takeUnless { track.isLocal }?.let { start ->
-                PopupActionRow(Icons.Rounded.AutoAwesome, "Start Mix", slot++) { onDismiss(); start(track) }
+                PopupActionRow(Icons.Rounded.AutoAwesome, tr("Iniciar mezcla", "Start Mix"), slot++) { onDismiss(); start(track) }
             }
             onAddToPlaylist?.let { action ->
-                PopupActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to Playlist", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, tr("Agregar a playlist", "Add to Playlist"), slot++) { onDismiss(); action() }
             }
             onRemoveFromPlaylist?.let { action ->
-                PopupActionRow(Icons.Rounded.Delete, "Remove from Playlist", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.Delete, tr("Quitar de la playlist", "Remove from Playlist"), slot++) { onDismiss(); action() }
             }
             onMoveUp?.let { action ->
-                PopupActionRow(Icons.Rounded.KeyboardArrowUp, "Move Up", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.KeyboardArrowUp, tr("Subir", "Move Up"), slot++) { onDismiss(); action() }
             }
             onMoveDown?.let { action ->
-                PopupActionRow(Icons.Rounded.KeyboardArrowDown, "Move Down", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.KeyboardArrowDown, tr("Bajar", "Move Down"), slot++) { onDismiss(); action() }
             }
             onViewQueue?.let { action ->
-                PopupActionRow(Icons.AutoMirrored.Rounded.List, "View Queue", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.AutoMirrored.Rounded.List, tr("Ver cola", "View Queue"), slot++) { onDismiss(); action() }
             }
             onDownload?.takeUnless { track.isLocal }?.let { action ->
-                PopupActionRow(Icons.Rounded.Download, "Download Offline", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.Download, tr("Descargar sin conexión", "Download Offline"), slot++) { onDismiss(); action() }
             }
             onRemoveDownload?.let { action ->
-                PopupActionRow(Icons.Rounded.Delete, "Remove Download", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.Delete, tr("Quitar descarga", "Remove Download"), slot++) { onDismiss(); action() }
             }
             onWatchVideo?.let { action ->
-                PopupActionRow(Icons.Rounded.Videocam, "Watch Music Video", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.Videocam, tr("Ver video musical", "Watch Music Video"), slot++) { onDismiss(); action() }
             }
             onViewAlbum?.let { action ->
                 if (track.albumId.isNotBlank()) {
-                    PopupActionRow(Icons.Rounded.Album, "View Album", slot++) { onDismiss(); action() }
+                    PopupActionRow(Icons.Rounded.Album, tr("Ver álbum", "View Album"), slot++) { onDismiss(); action() }
                 }
             }
             onViewArtist?.let { action ->
-                PopupActionRow(Icons.Rounded.Person, "View Artist", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.Person, tr("Ver artista", "View Artist"), slot++) { onDismiss(); action() }
             }
             onShare?.takeUnless { track.isLocal }?.let { action ->
-                PopupActionRow(Icons.Rounded.Share, "Share Song", slot++) { onDismiss(); action() }
+                PopupActionRow(Icons.Rounded.Share, tr("Compartir canción", "Share Song"), slot++) { onDismiss(); action() }
             }
             tallArt?.let { art ->
-                val label = if (art.rejected) "Show Tall Cover" else "Show Whole Cover"
+                val label = if (art.rejected) tr("Mostrar portada alta", "Show Tall Cover") else tr("Mostrar portada completa", "Show Whole Cover")
                 PopupActionRow(Icons.Rounded.Crop, label, slot++) { onDismiss(); art.onToggle() }
             }
             LocalLibraryUiLocal.current?.takeIf { track.isLocal }?.let { ui ->
                 val song = ui.repository.library.collectAsState().value.songsById[track.id]
-                PopupActionRow(Icons.Rounded.Image, "Set Cover", slot++) { onDismiss(); ui.pickCover(track.id) }
+                PopupActionRow(Icons.Rounded.Image, tr("Poner portada", "Set Cover"), slot++) { onDismiss(); ui.pickCover(track.id) }
                 if (song?.customCover == true) {
-                    PopupActionRow(Icons.Rounded.Restore, "Use the File's Own Cover", slot++) {
+                    PopupActionRow(Icons.Rounded.Restore, tr("Usar la portada del archivo", "Use the File's Own Cover"), slot++) {
                         onDismiss(); ui.repository.clearSongCover(track.id)
                     }
                 }
-                PopupActionRow(Icons.Rounded.Lyrics, "Set Lyrics", slot++) { onDismiss(); ui.pickLyrics(track.id) }
+                PopupActionRow(Icons.Rounded.Lyrics, tr("Poner letra", "Set Lyrics"), slot++) { onDismiss(); ui.pickLyrics(track.id) }
                 if (song?.lyricsPath?.isNotBlank() == true) {
-                    PopupActionRow(Icons.Rounded.Delete, "Remove Custom Lyrics", slot++) {
+                    PopupActionRow(Icons.Rounded.Delete, tr("Quitar letra personalizada", "Remove Custom Lyrics"), slot++) {
                         onDismiss(); ui.repository.clearSongLyrics(track.id)
                     }
                 }
-                PopupActionRow(Icons.Rounded.Delete, "Remove from Biblioteca", slot++) {
+                PopupActionRow(Icons.Rounded.Delete, tr("Quitar de la biblioteca", "Remove from Library"), slot++) {
                     onDismiss(); ui.repository.removeSong(track.id)
                 }
             }

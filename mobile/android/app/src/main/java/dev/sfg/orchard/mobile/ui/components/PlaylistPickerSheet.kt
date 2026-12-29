@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,7 +78,9 @@ internal fun PlaylistPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = CanopyColors.Surface,
+        // Opaque sheet over a dark scrim: the glass surface was illegible.
+        containerColor = Color(0xFF161616),
+        scrimColor = Color.Black.copy(alpha = 0.80f),
         dragHandle = { BottomSheetDefaults.DragHandle(color = CanopyColors.Muted.copy(alpha = 0.4f)) },
     ) {
         Column(
@@ -85,7 +88,7 @@ internal fun PlaylistPickerSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
         ) {
-            Text("Add to playlist", style = MaterialTheme.typography.titleLarge, color = CanopyColors.Text)
+            Text(tr("Agregar a playlist", "Add to playlist"), style = MaterialTheme.typography.titleLarge, color = CanopyColors.Text)
             Text(
                 track.title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -98,27 +101,27 @@ internal fun PlaylistPickerSheet(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Filtrar playlists") },
+                label = { Text(tr("Filtrar playlists", "Filter playlists")) },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear filter")
+                            Icon(Icons.Rounded.Close, contentDescription = tr("Borrar filtro", "Clear filter"))
                         }
                     }
                 },
             )
             Spacer(Modifier.height(8.dp))
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).weight(1f, fill = false),
                 contentPadding = PaddingValues(bottom = 28.dp),
             ) {
                 if (matches.isEmpty()) {
                     item {
                         Text(
-                            if (playlists.isEmpty()) "Sin playlists guardadas yet. Save or create a playlist first."
-                            else "Sin playlists coincidentes. Try another name.",
+                            if (playlists.isEmpty()) tr("Aún no tienes playlists guardadas. Guarda o crea una primero.", "No saved playlists yet. Save or create a playlist first.")
+                            else tr("Sin playlists coincidentes. Prueba otro nombre.", "No matching playlists. Try another name."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = CanopyColors.Muted,
                             modifier = Modifier.padding(vertical = 16.dp),
@@ -142,7 +145,7 @@ internal fun PlaylistPickerSheet(
                                 Column(Modifier.weight(1f)) {
                                     Text(playlist.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = CanopyColors.Text)
                                     Text(
-                                        if (containsTrack) "Already added" else playlist.subtitle,
+                                        if (containsTrack) tr("Ya agregada", "Already added") else playlist.subtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = CanopyColors.Muted,
                                     )
