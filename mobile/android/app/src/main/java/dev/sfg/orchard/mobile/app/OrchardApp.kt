@@ -310,6 +310,22 @@ fun OrchardApp(viewModel: OrchardViewModel) {
             }
             Box(Modifier.fillMaxSize().then(gamepadKeys)) {
                 if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopStart).zIndex(50f))
+                // Mini island on the notch, portrait only; status pill stays put.
+                if (!chromeHidden && !isFoldable && !playerOpen) {
+                    playerPlayback.currentTrack?.let { track ->
+                        val duration = playerPlayback.durationMs.takeIf { it > 0 } ?: track.durationMs
+                        dev.sfg.orchard.mobile.ui.components.SoniqraMiniIsland(
+                            title = track.title,
+                            artworkUrl = track.artworkUrl,
+                            progress = if (duration > 0) {
+                                playbackClock.value.positionMs.toFloat() / duration.toFloat()
+                            } else 0f,
+                            isPlaying = playerPlayback.isPlaying,
+                            onClick = { playerOpen = true },
+                            modifier = Modifier.align(Alignment.TopCenter).zIndex(51f),
+                        )
+                    }
+                }
                 if (!chromeHidden && !playerOpen) {
                     dev.sfg.orchard.mobile.ui.components.GamepadHintBar(
                         Modifier.align(Alignment.BottomCenter)
