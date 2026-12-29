@@ -237,7 +237,7 @@ internal fun SoniqraVideosSpace(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(190.dp))
     }
 }
 
@@ -370,18 +370,30 @@ private fun YouTubeEmbedPlayer(videoId: String) {
                     webChromeClient = WebChromeClient()
                     setBackgroundColor(android.graphics.Color.BLACK)
                     webView = this
-                    loadUrl(embedUrl(videoId))
+                    loadEmbed(videoId)
                 }
             },
             update = { view ->
                 if (view.tag != videoId) {
                     view.tag = videoId
-                    view.loadUrl(embedUrl(videoId))
+                    view.loadEmbed(videoId)
                 }
             },
         )
     }
 }
 
-private fun embedUrl(videoId: String): String =
-    "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0"
+/**
+ * Error 153 fix: loading the embed URL directly sends no HTTP referer and
+ * YouTube refuses to configure the player. Loading an iframe page with a
+ * youtube.com base URL gives the embed a valid referer/origin.
+ */
+private fun WebView.loadEmbed(videoId: String) {
+    val html = """
+        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>html,body{margin:0;padding:0;background:#000;height:100%}iframe{border:0;width:100%;height:100%}</style>
+        </head><body><iframe src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&origin=https://www.youtube.com"
+        allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></body></html>
+    """.trimIndent()
+    loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+}

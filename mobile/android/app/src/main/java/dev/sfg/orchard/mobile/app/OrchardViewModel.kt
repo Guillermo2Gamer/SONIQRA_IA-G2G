@@ -321,18 +321,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         val subscriptions = runCatching { graph.youtubeNormal.subscriptions() }
             .getOrDefault(emptyList())
         var home = runCatching { graph.youtubeNormal.home() }.getOrDefault(emptyList())
-        if (home.isEmpty() && subscriptions.isEmpty()) {
-            val found = mutableListOf<dev.sfg.orchard.mobile.model.Track>()
-            for (query in listOf("official music video", "music video")) {
-                if (found.size >= 20) break
-                runCatching { graph.catalogRouter.search(query) }.getOrNull()?.let { r ->
-                    found += r.videos
-                    found += r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() }
-                }
-            }
-            home = found.distinctBy { it.musicVideoId.ifBlank { it.id } }
-                .take(24).map { CatalogItem.Song(it) }
-        }
+        // No music fallback: this space is normal YouTube only.
         val subIds = subscriptions.map { it.stableId }.toSet()
         return dev.sfg.orchard.mobile.ui.screens.VideoFeed(
             subscriptions = subscriptions,
@@ -352,16 +341,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                 videos = videos,
             )
         }
-        val r = runCatching { graph.catalogRouter.search(q) }.getOrNull()
-            ?: return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
-        val fallback = (r.videos + r.tracks.filter { it.isVideoUpload || it.musicVideoId.isNotBlank() })
-            .ifEmpty { r.tracks }
-            .distinctBy { it.musicVideoId.ifBlank { it.id } }.take(24)
-            .map { CatalogItem.Song(it) }
-        return dev.sfg.orchard.mobile.ui.screens.VideoSearch(
-            channels = r.artists.distinctBy { it.id }.take(10).map { CatalogItem.Performer(it) },
-            videos = fallback,
-        )
+        return dev.sfg.orchard.mobile.ui.screens.VideoSearch()
     }
 
     fun downloadAudioQuality(track: Track, quality: AudioQuality) {
