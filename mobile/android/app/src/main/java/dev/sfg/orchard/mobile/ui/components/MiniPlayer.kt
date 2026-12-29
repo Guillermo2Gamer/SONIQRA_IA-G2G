@@ -119,6 +119,8 @@ fun MiniPlayer(
     onClear: () -> Unit = {},
     /** Sidebar (horizontal) mode: shows previous/next, progress and the Connect devices button. */
     onDevices: (() -> Unit)? = null,
+    /** Active download progress 0f..1f; in sidebar mode the card border fills green with it. */
+    downloadProgress: Float? = null,
 ) {
     val track = playback.currentTrack ?: return
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -322,6 +324,19 @@ fun MiniPlayer(
                         Icon(Icons.Rounded.SkipNext, tr("Siguiente canción", "Next track"), tint = Color.White, modifier = Modifier.size(28.dp))
                     }
                 }
+            }
+
+            // Horizontal/sidebar: the mini player's own border fills green
+            // with the download progress (same outline as the island), and
+            // returns to the theme accent when the download finishes.
+            if (expanded && downloadProgress != null) {
+                IslandPillOutline(downloadProgress, Modifier.matchParentSize(), cornerRadius = 20.dp)
+                Text(
+                    text = "↓ ${(downloadProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 12.dp),
+                )
             }
 
             // Bottom progress bar, which picks up the same rainbow as the full player

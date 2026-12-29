@@ -43,7 +43,7 @@ private val IslandDownloadGreen = Color(0xFF1ED760)
  * chosen theme accent colour.
  */
 @Composable
-fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier) {
+fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier, cornerRadius: androidx.compose.ui.unit.Dp? = null) {
     val accent = LocalAccent.current
     // At 100% the download is done: outline returns to the theme accent
     // even if the finished item lingers in the downloads list.
@@ -74,7 +74,8 @@ fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier) {
         val stroke = 2.5.dp.toPx()
         val inset = stroke / 2f
         val rectSize = Size(size.width - stroke, size.height - stroke)
-        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        val r = cornerRadius?.toPx() ?: (size.height / 2f)
+        val radius = CornerRadius(r, r)
         // Faint theme outline underneath, so the green has somewhere to fill.
         drawRoundRect(
             color = accent.copy(alpha = 0.30f),

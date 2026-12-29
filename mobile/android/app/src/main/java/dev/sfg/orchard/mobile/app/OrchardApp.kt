@@ -263,6 +263,22 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 }
             }
 
+            val activeDownloads = (downloads.values + videoDownloads)
+                .filter {
+                    it.isDownloading && it.progress < 1f &&
+                        (it.totalBytes <= 0 || it.bytesDownloaded < it.totalBytes)
+                }
+            val downloadProgress: Float? = if (activeDownloads.isEmpty()) {
+                null
+            } else {
+                val totalBytes = activeDownloads.sumOf { it.totalBytes }
+                if (totalBytes > 0) {
+                    (activeDownloads.sumOf { it.bytesDownloaded }.toFloat() / totalBytes)
+                        .coerceIn(0f, 1f)
+                } else {
+                    activeDownloads.map { it.progress.coerceIn(0f, 1f) }.average().toFloat()
+                }
+            }
             val isFoldable = dev.sfg.orchard.mobile.ui.foldable.isFoldableOrWideLayout()
             val readout: @Composable (Modifier, (() -> Unit)?) -> Unit = { readoutModifier, onDevices ->
                 CanopyReadout(
@@ -280,6 +296,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         viewModel.clearQueue()
                     },
                     onDevices = onDevices,
+                    downloadProgress = if (onDevices != null) downloadProgress else null,
                 )
             }
 
@@ -318,22 +335,6 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 // the download progress; afterwards it returns to the theme
                 // accent. It never follows the song progress.
                 if (!chromeHidden) {
-                    val activeDownloads = (downloads.values + videoDownloads)
-                        .filter {
-                            it.isDownloading && it.progress < 1f &&
-                                (it.totalBytes <= 0 || it.bytesDownloaded < it.totalBytes)
-                        }
-                    val downloadProgress: Float? = if (activeDownloads.isEmpty()) {
-                        null
-                    } else {
-                        val totalBytes = activeDownloads.sumOf { it.totalBytes }
-                        if (totalBytes > 0) {
-                            (activeDownloads.sumOf { it.bytesDownloaded }.toFloat() / totalBytes)
-                                .coerceIn(0f, 1f)
-                        } else {
-                            activeDownloads.map { it.progress.coerceIn(0f, 1f) }.average().toFloat()
-                        }
-                    }
                     // The island is only for downloads: showing the current
                     // song all the time made the pill span the whole width
                     // and cover the search bar in portrait. While a download
