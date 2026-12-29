@@ -92,7 +92,7 @@ private val settingsDestination = BottomDestination(Routes.SETTINGS, "Ajustes", 
  * Height the resting dock occupies. Screens reserve this much bottom content padding so their
  * last row can still be scrolled clear of the floating chrome.
  */
-val OrchardChromeHeight = 144.dp
+val OrchardChromeHeight = 182.dp
 
 private val NavHeight = 64.dp
 private val CollapsedSize = 56.dp
@@ -116,13 +116,18 @@ fun OrchardDock(
     // Spotify-style vertical chrome: mini player, then a full-width translucent
     // bottom bar (Inicio / Buscar / Tu biblioteca / Crear) over the content.
     Column(modifier.fillMaxWidth()) {
+        // Controller labels are part of the dock layout (only visible with a
+        // gamepad connected), so they never float over the artists/content.
+        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
+            GamepadHintBar()
+        }
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { player() }
         val accent = LocalAccent.current
         Row(
             Modifier.fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.82f)),
+                        listOf(Color.Black.copy(alpha = 0.62f), Color.Black.copy(alpha = 0.96f)),
                     ),
                 )
                 .navigationBarsPadding()

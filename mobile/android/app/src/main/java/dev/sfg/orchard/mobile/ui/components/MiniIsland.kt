@@ -4,18 +4,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,24 +35,15 @@ import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 private val IslandDownloadGreen = Color(0xFF1ED760)
 
 /**
- * Mini island centered on the notch (portrait only, wired by the caller).
- *
- * Only the outline turns green, and only while a download is running: the
- * green segment fills with the download progress (never the song progress).
- * When no download is active — including right after one finishes — the
- * whole outline goes back to the chosen theme accent colour.
- * It overlays the top center and never moves the status pill.
+ * Outline of the single top pill (status + mini island integrated, never
+ * two pills stacked on each other). Only the outline turns green, and only
+ * while a download is running: the green segment fills with the download
+ * progress (never the song progress). When no download is active —
+ * including right after one finishes — the whole outline goes back to the
+ * chosen theme accent colour.
  */
 @Composable
-fun SoniqraMiniIsland(
-    title: String,
-    artworkUrl: String,
-    /** Aggregate download progress 0f..1f, or null when nothing is downloading. */
-    downloadProgress: Float?,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun IslandPillOutline(downloadProgress: Float?, modifier: Modifier = Modifier) {
     val accent = LocalAccent.current
     val downloading = downloadProgress != null
     // While downloading the segment tracks the download; once it finishes the
@@ -84,79 +68,82 @@ fun SoniqraMiniIsland(
         animationSpec = tween(450),
         label = "IslandOutlineColor",
     )
-    Box(
-        modifier
-            .padding(top = 6.dp)
-            .widthIn(min = 150.dp, max = 230.dp)
-            .height(38.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color.Black.copy(alpha = 0.92f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val stroke = 2.5.dp.toPx()
-            val inset = stroke / 2f
-            val rectSize = Size(size.width - stroke, size.height - stroke)
-            val radius = CornerRadius(size.height / 2f, size.height / 2f)
-            // Faint theme outline underneath, so the green has somewhere to fill.
-            drawRoundRect(
-                color = accent.copy(alpha = 0.30f),
-                topLeft = Offset(inset, inset),
-                size = rectSize,
-                cornerRadius = radius,
-                style = Stroke(stroke),
+    Canvas(modifier) {
+        val stroke = 2.5.dp.toPx()
+        val inset = stroke / 2f
+        val rectSize = Size(size.width - stroke, size.height - stroke)
+        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        // Faint theme outline underneath, so the green has somewhere to fill.
+        drawRoundRect(
+            color = accent.copy(alpha = 0.30f),
+            topLeft = Offset(inset, inset),
+            size = rectSize,
+            cornerRadius = radius,
+            style = Stroke(stroke),
+        )
+        // Outline segment: green download progress while downloading,
+        // the full theme outline when idle/finished.
+        val path = Path().apply {
+            addRoundRect(
+                androidx.compose.ui.geometry.RoundRect(
+                    left = inset, top = inset,
+                    right = inset + rectSize.width, bottom = inset + rectSize.height,
+                    cornerRadius = radius,
+                ),
             )
-            // Outline segment: green download progress while downloading,
-            // the full theme outline when idle/finished.
-            val path = Path().apply {
-                addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(
-                        left = inset, top = inset,
-                        right = inset + rectSize.width, bottom = inset + rectSize.height,
-                        cornerRadius = radius,
-                    ),
-                )
-            }
-            val measure = PathMeasure()
-            measure.setPath(path, false)
-            val segment = Path()
-            if (measure.getSegment(0f, measure.length * animated, segment, true)) {
-                drawPath(segment, segmentColor, style = Stroke(stroke))
-            }
         }
-        Row(
-            Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ArtworkTile(artworkUrl, title, Modifier.size(24.dp).clip(CircleShape), 999)
-            Spacer(Modifier.width(8.dp))
+        val measure = PathMeasure()
+        measure.setPath(path, false)
+        val segment = Path()
+        if (measure.getSegment(0f, measure.length * animated, segment, true)) {
+            drawPath(segment, segmentColor, style = Stroke(stroke))
+        }
+    }
+}
+
+/**
+ * Mini-island content (cover, title, download %) living inside the same
+ * pill as the clock / Wi-Fi / battery, to their right — one pill, nothing
+ * overlapping the status information.
+ */
+@Composable
+fun MiniIslandContent(
+    title: String,
+    artworkUrl: String,
+    /** Aggregate download progress 0f..1f, or null when nothing is downloading. */
+    downloadProgress: Float?,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val accent = LocalAccent.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        ArtworkTile(artworkUrl, title, Modifier.size(24.dp).clip(CircleShape), 999)
+        Spacer(Modifier.width(7.dp))
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (downloadProgress != null) {
+            Spacer(Modifier.width(7.dp))
             Text(
-                title,
+                "↓ ${(downloadProgress.coerceIn(0f, 1f) * 100).toInt()}%",
                 color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
             )
-            if (downloading) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "↓ ${(animated * 100).toInt()}%",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            } else if (!isPlaying) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "❚❚",
-                    color = accent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
+        } else if (!isPlaying) {
+            Spacer(Modifier.width(7.dp))
+            Text(
+                "❚❚",
+                color = accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
         }
     }
 }

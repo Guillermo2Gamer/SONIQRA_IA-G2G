@@ -311,13 +311,13 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 }
             }
             Box(Modifier.fillMaxSize().then(gamepadKeys)) {
-                if (!chromeHidden) dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(Modifier.align(Alignment.TopStart).zIndex(50f))
-                // Mini island on the notch, portrait only; status pill stays put.
-                // Its outline only turns green while a download runs, filling
-                // with the download progress; when the download finishes (or
-                // none is running) the outline returns to the theme accent.
-                // It never follows the song progress.
-                if (!chromeHidden && !isFoldable && !playerOpen) {
+                // One single top pill: status (clock / Wi-Fi / battery) with the
+                // mini island integrated at its right in portrait — never two
+                // pills stacked, so the island cannot cover the status. The
+                // outline only turns green while a download runs, filling with
+                // the download progress; afterwards it returns to the theme
+                // accent. It never follows the song progress.
+                if (!chromeHidden) {
                     val activeDownloads = (downloads.values + videoDownloads)
                         .filter { it.isDownloading }
                     val downloadProgress: Float? = if (activeDownloads.isEmpty()) {
@@ -331,15 +331,19 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                             activeDownloads.map { it.progress.coerceIn(0f, 1f) }.average().toFloat()
                         }
                     }
-                    val islandTrack = playerPlayback.currentTrack
-                        ?: activeDownloads.firstOrNull()?.track
-                    islandTrack?.let { track ->
-                        dev.sfg.orchard.mobile.ui.components.SoniqraMiniIsland(
-                            title = track.title,
-                            artworkUrl = track.artworkUrl,
-                            downloadProgress = downloadProgress,
-                            isPlaying = playerPlayback.isPlaying,
-                            onClick = {
+                    val islandTrack = if (!isFoldable && !playerOpen) {
+                        playerPlayback.currentTrack ?: activeDownloads.firstOrNull()?.track
+                    } else {
+                        null
+                    }
+                    dev.sfg.orchard.mobile.ui.components.SoniqraStatusBar(
+                        modifier = Modifier.align(Alignment.TopStart).zIndex(50f),
+                        islandTitle = islandTrack?.title,
+                        islandArtworkUrl = islandTrack?.artworkUrl.orEmpty(),
+                        islandDownloadProgress = if (islandTrack != null) downloadProgress else null,
+                        islandIsPlaying = playerPlayback.isPlaying,
+                        onIslandClick = if (islandTrack == null) null else {
+                            {
                                 if (downloadProgress != null) {
                                     navController.navigate(Routes.DOWNLOADS) {
                                         launchSingleTop = true
@@ -347,15 +351,16 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                                 } else {
                                     playerOpen = true
                                 }
-                            },
-                            modifier = Modifier.align(Alignment.TopCenter).zIndex(51f),
-                        )
-                    }
+                            }
+                        },
+                    )
                 }
-                if (!chromeHidden && !playerOpen) {
+                // Portrait: the hint bar is part of the dock layout, so it
+                // never floats over content. Foldable keeps it by the sidebar.
+                if (!chromeHidden && !playerOpen && isFoldable) {
                     dev.sfg.orchard.mobile.ui.components.GamepadHintBar(
                         Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = if (isFoldable) 14.dp else 148.dp, start = if (isFoldable) 248.dp else 0.dp)
+                            .padding(bottom = 14.dp, start = 248.dp)
                             .zIndex(45f),
                     )
                 }
