@@ -70,6 +70,11 @@ data class Track(
     val localBitrateKbps: Int = 0,
     /** Codec or container name for a local file, e.g. "flac" or "mp3". */
     val codec: String = "",
+    /** Normal-YouTube card metadata, exactly as the payload states it. */
+    val durationText: String = "",
+    val publishedText: String = "",
+    /** True when the subscriptions feed puts this video in its relevant shelf. */
+    val videoRelevant: Boolean = false,
 ) {
     /** True for a file on this phone: it needs no account, resolver or network to play. */
     val isLocal: Boolean

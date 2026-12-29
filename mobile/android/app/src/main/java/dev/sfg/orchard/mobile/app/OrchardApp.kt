@@ -354,12 +354,19 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         islandArtworkUrl = islandTrack?.artworkUrl.orEmpty(),
                         islandDownloadProgress = if (islandTrack != null) downloadProgress else null,
                         islandIsPlaying = playerPlayback.isPlaying,
-                        // Tapping anywhere on the top-left pill ALWAYS opens
-                        // Downloads, download running or not, portrait and
-                        // landscape.
+                        // Tapping anywhere on the top-left pill toggles
+                        // Downloads: it always opens, download running or
+                        // not, and tapping it again folds Downloads away
+                        // back to the previous tab. No extra back button.
                         onIslandClick = {
-                            navController.navigate(Routes.DOWNLOADS) {
-                                launchSingleTop = true
+                            if (route == Routes.DOWNLOADS) {
+                                if (!navController.popBackStack()) {
+                                    navController.openTopLevel(Routes.HOME)
+                                }
+                            } else {
+                                navController.navigate(Routes.DOWNLOADS) {
+                                    launchSingleTop = true
+                                }
                             }
                         },
                     )

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -176,8 +177,14 @@ internal fun SoniqraVideosSpace(
     }
     BackHandler(enabled = openChannel != null) { leaveChannel() }
     var playingId by remember { mutableStateOf<String?>(null) }
+    // The same video can sit in both subscription sections; remember which
+    // one was tapped so the player opens there and only there.
+    var playingFromRelevant by remember { mutableStateOf(false) }
+    fun play(item: CatalogItem.Song, fromRelevant: Boolean = false) {
+        playingId = videoEmbedId(item)
+        playingFromRelevant = fromRelevant
+    }
     var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
-    val playing = (channelVideos + subscriptionVideos + videos).firstOrNull { videoEmbedId(it) == playingId }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         if (openChannel != null) {
@@ -259,25 +266,6 @@ internal fun SoniqraVideosSpace(
         }
         Spacer(Modifier.height(14.dp))
 
-        if (playing != null) {
-            YouTubeEmbedPlayer(videoEmbedId(playing))
-            Text(
-                playing.title,
-                color = CanopyColors.Text,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            Text(
-                playing.track.artist,
-                color = CanopyColors.MutedStrong,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
-
         downloadFor?.let { target ->
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -327,7 +315,7 @@ internal fun SoniqraVideosSpace(
                 modifier = Modifier.padding(vertical = 24.dp),
             )
             openChannel != null -> VideoGrid(channelVideos, playingId, onDownload = { downloadFor = it }) {
-                playingId = videoEmbedId(it)
+                play(it)
             }
             searched != null -> Column {
                 Text(
@@ -346,7 +334,7 @@ internal fun SoniqraVideosSpace(
                     )
                 } else {
                     VideoGrid(videos, playingId, onDownload = { downloadFor = it }) {
-                        playingId = videoEmbedId(it)
+                        play(it)
                     }
                 }
             }
@@ -364,7 +352,7 @@ internal fun SoniqraVideosSpace(
                 watchLater = watchLaterVideos,
                 playingId = playingId,
                 onDownload = { downloadFor = it },
-                onPlay = { playingId = videoEmbedId(it) },
+                onPlay = { play(it) },
                 onOpenOwnChannel = { acc ->
                     enterChannel(
                         CatalogItem.Performer(
@@ -409,18 +397,13 @@ internal fun SoniqraVideosSpace(
             // Tabs filter for real: Principal shows only the "Para ti" feed,
             // Suscripciones only subscription videos. Search results show
             // over either tab until a tab is tapped (which clears search).
-            searched == null && videoTab == 1 -> Column {
-                Text(
-                    tr("Tus suscripciones", "Your subscriptions"),
-                    color = CanopyColors.Text,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
-                VideoGrid(subscriptionVideos, playingId, onDownload = { downloadFor = it }) {
-                    playingId = videoEmbedId(it)
-                }
-            }
+            searched == null && videoTab == 1 -> SubscriptionsSections(
+                videos = subscriptionVideos,
+                playingId = playingId,
+                playingFromRelevant = playingFromRelevant,
+                onDownload = { downloadFor = it },
+                onPlay = { item, fromRelevant -> play(item, fromRelevant) },
+            )
             else -> Column {
                 if (videos.isNotEmpty()) {
                     Text(
@@ -431,7 +414,7 @@ internal fun SoniqraVideosSpace(
                         modifier = Modifier.padding(bottom = 10.dp),
                     )
                     VideoGrid(videos, playingId, onDownload = { downloadFor = it }) {
-                        playingId = videoEmbedId(it)
+                        play(it)
                     }
                 }
             }
@@ -718,11 +701,123 @@ private fun AccountVideoSection(
 }
 
 
+/** Player window with title/channel, shown where the video was tapped. */
+@Composable
+private fun InlineVideoPlayer(item: CatalogItem.Song) {
+    Column {
+        YouTubeEmbedPlayer(videoEmbedId(item))
+        Text(
+            item.title,
+            color = CanopyColors.Text,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            listOf(item.track.artist, item.track.publishedText)
+                .filter(String::isNotBlank).joinToString(" · "),
+            color = CanopyColors.MutedStrong,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+    }
+}
+
+/**
+ * Suscripciones like YouTube: "Mas relevantes" as one horizontal row that
+ * scrolls sideways, then "Mas recientes" with the uploads newest first.
+ * Cards carry duration and age only, never view counts.
+ */
+@Composable
+private fun SubscriptionsSections(
+    videos: List<CatalogItem.Song>,
+    playingId: String?,
+    playingFromRelevant: Boolean,
+    onDownload: (CatalogItem.Song) -> Unit,
+    onPlay: (CatalogItem.Song, Boolean) -> Unit,
+) {
+    val relevant = videos.filter { it.track.videoRelevant }
+        .ifEmpty { videos.take(8) }
+    val recent = videos.sortedBy { videoAgeMinutes(it.track.publishedText) }
+    Column {
+        if (relevant.isNotEmpty()) {
+            Text(
+                tr("Más relevantes", "Most relevant"),
+                color = CanopyColors.Text,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+            val playingRelevant = if (playingFromRelevant) {
+                relevant.firstOrNull { videoEmbedId(it) == playingId }
+            } else {
+                null
+            }
+            if (playingRelevant != null) {
+                InlineVideoPlayer(playingRelevant)
+                Spacer(Modifier.height(12.dp))
+            }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                relevant.forEach { item ->
+                    VideoCard(
+                        item = item,
+                        selected = videoEmbedId(item) == playingId && playingFromRelevant,
+                        modifier = Modifier.width(260.dp),
+                        onDownload = { onDownload(item) },
+                    ) { onPlay(item, true) }
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+        }
+        Text(
+            tr("Más recientes", "Most recent"),
+            color = CanopyColors.Text,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        VideoGrid(
+            recent,
+            playingId,
+            onDownload = onDownload,
+            showPlayerInline = !playingFromRelevant,
+        ) { onPlay(it, false) }
+    }
+}
+
+/**
+ * Age in minutes parsed from payload text ("hace 55 min", "hace 1 dia",
+ * "4 hours ago") purely to order Mas recientes. The card always shows the
+ * original text; unknown ages keep their feed order at the end.
+ */
+private fun videoAgeMinutes(publishedText: String): Long {
+    val lower = publishedText.lowercase()
+    val amount = Regex("[0-9]+").find(lower)?.value?.toLongOrNull()
+        ?: return Long.MAX_VALUE
+    val unitMinutes = when {
+        "min" in lower -> 1L
+        "hora" in lower || "hour" in lower -> 60L
+        "día" in lower || "dia" in lower || "day" in lower -> 60L * 24
+        "semana" in lower || "week" in lower -> 60L * 24 * 7
+        "mes" in lower || "month" in lower -> 60L * 24 * 30
+        "año" in lower || "ano" in lower || "year" in lower -> 60L * 24 * 365
+        "segundo" in lower || "second" in lower -> 0L
+        else -> return Long.MAX_VALUE
+    }
+    return amount * unitMinutes
+}
+
 @Composable
 private fun VideoGrid(
     videos: List<CatalogItem.Song>,
     playingId: String?,
     onDownload: (CatalogItem.Song) -> Unit,
+    showPlayerInline: Boolean = true,
     onPlay: (CatalogItem.Song) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize(
@@ -733,6 +828,14 @@ private fun VideoGrid(
         val columns = if (maxWidth >= 720.dp) 3 else 2
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             videos.chunked(columns).forEach { rowItems ->
+                // The player opens right above the tapped video, in place:
+                // nothing above it moves, so the scroll position stays.
+                val playingHere = if (showPlayerInline) {
+                    rowItems.firstOrNull { videoEmbedId(it) == playingId }
+                } else {
+                    null
+                }
+                if (playingHere != null) InlineVideoPlayer(playingHere)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     rowItems.forEach { item ->
                         VideoCard(
@@ -785,6 +888,21 @@ private fun VideoCard(
                     modifier = Modifier.size(24.dp),
                 )
             }
+            if (item.track.durationText.isNotBlank()) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        item.track.durationText,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
         Text(
             item.title,
@@ -802,6 +920,15 @@ private fun VideoCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (item.track.publishedText.isNotBlank()) {
+            Text(
+                item.track.publishedText,
+                color = CanopyColors.MutedStrong,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Box(
             Modifier.padding(top = 6.dp).clip(RoundedCornerShape(999.dp))
                 .background(LocalAccent.current)

@@ -48,6 +48,9 @@ object CatalogJson {
         .put("localUri", value.localUri)
         .put("localBitrateKbps", value.localBitrateKbps)
         .put("codec", value.codec)
+        .put("durationText", value.durationText)
+        .put("publishedText", value.publishedText)
+        .put("videoRelevant", value.videoRelevant)
 
     fun track(value: JSONObject): Track = Track(
         id = value.cleanString("id"),
@@ -73,6 +76,9 @@ object CatalogJson {
         localUri = value.cleanString("localUri"),
         localBitrateKbps = value.optInt("localBitrateKbps", 0),
         codec = value.cleanString("codec"),
+        durationText = value.cleanString("durationText"),
+        publishedText = value.cleanString("publishedText"),
+        videoRelevant = value.optBoolean("videoRelevant", false),
     )
 
     fun tracks(values: List<Track>): JSONArray = JSONArray().also { output ->

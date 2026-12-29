@@ -171,6 +171,25 @@ class YouTubeNormalClient(
             .put("browseId", browseId)
         if (!params.isNullOrBlank()) body.put("params", params)
         val json = post("browse", body) ?: return emptyList()
+        // The subscriptions feed carries a "Mas relevantes" shelf before
+        // the recent uploads. Remember which videos sit in that shelf so
+        // the UI can show the two sections apart, like YouTube.
+        val relevantIds = mutableSetOf<String>()
+        walk(json) { obj ->
+            val shelf = obj.optJSONObject("richShelfRenderer")
+                ?: obj.optJSONObject("shelfRenderer")
+            if (shelf != null) {
+                val title = textOf(shelf, "title").lowercase()
+                if ("relev" in title) {
+                    walk(shelf) { inner ->
+                        inner.optString("videoId").takeIf(String::isNotBlank)
+                            ?.let(relevantIds::add)
+                        inner.optString("contentId").takeIf(String::isNotBlank)
+                            ?.let(relevantIds::add)
+                    }
+                }
+            }
+        }
         val videos = mutableListOf<CatalogItem>()
         walk(json) { obj ->
             // Home/subscriptions shelves use videoRenderer, richItemRenderer
@@ -186,7 +205,13 @@ class YouTubeNormalClient(
                 obj.optJSONObject("shortsLockupViewModel")?.let { parseShortsLockup(it)?.let(videos::add) }
             }
         }
-        return videos.distinctBy { it.stableId }.take(36)
+        return videos.distinctBy { it.stableId }.take(48).map { item ->
+            if (item is CatalogItem.Song && item.track.id in relevantIds) {
+                CatalogItem.Song(item.track.copy(videoRelevant = true))
+            } else {
+                item
+            }
+        }
     }
 
     private fun context(): JSONObject = JSONObject().put(
@@ -284,6 +309,19 @@ class YouTubeNormalClient(
         return if (best.startsWith("//")) "https:$best" else best
     }
 
+    /** Duration badge text from the thumbnail overlays, when present. */
+    private fun overlayDuration(renderer: JSONObject): String {
+        var duration = ""
+        walk(renderer.optJSONObject("thumbnailOverlays")) { obj ->
+            if (duration.isBlank()) {
+                duration = textOf(
+                    obj.optJSONObject("thumbnailOverlayTimeStatusRenderer"), "text",
+                )
+            }
+        }
+        return duration
+    }
+
     private fun parseVideo(renderer: JSONObject): CatalogItem? {
         val id = renderer.optString("videoId")
         if (id.isBlank()) return null
@@ -300,6 +338,9 @@ class YouTubeNormalClient(
                 artworkUrl = thumb,
                 musicVideoType = MUSIC_VIDEO_TYPE_UGC,
                 musicVideoId = id,
+                durationText = textOf(renderer, "lengthText")
+                    .ifBlank { overlayDuration(renderer) },
+                publishedText = textOf(renderer, "publishedTimeText"),
             ),
         )
     }
@@ -313,10 +354,28 @@ class YouTubeNormalClient(
         val rows = metadata?.optJSONObject("metadata")
             ?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")
         var channel = ""
-        if (rows != null && rows.length() > 0) {
-            val parts = rows.optJSONObject(0)?.optJSONArray("metadataParts")
-            if (parts != null && parts.length() > 0) {
-                channel = parts.optJSONObject(0)?.optJSONObject("text")?.optString("content").orEmpty()
+        var published = ""
+        if (rows != null) {
+            for (r in 0 until rows.length()) {
+                val parts = rows.optJSONObject(r)?.optJSONArray("metadataParts") ?: continue
+                for (i in 0 until parts.length()) {
+                    val content = parts.optJSONObject(i)?.optJSONObject("text")
+                        ?.optString("content").orEmpty()
+                    if (content.isBlank()) continue
+                    when {
+                        r == 0 && i == 0 -> channel = content
+                        // The age part reads "hace 55 min" / "4 hours ago";
+                        // view counts sit in the same row and are skipped.
+                        published.isBlank() && isAgeText(content) -> published = content
+                    }
+                }
+            }
+        }
+        var duration = ""
+        walk(lockup.optJSONObject("contentImage")) { obj ->
+            if (duration.isBlank()) {
+                duration = obj.optJSONObject("thumbnailBadgeViewModel")
+                    ?.optString("text").orEmpty()
             }
         }
         val sources = lockup.optJSONObject("contentImage")
@@ -330,8 +389,17 @@ class YouTubeNormalClient(
                 artworkUrl = thumb,
                 musicVideoType = MUSIC_VIDEO_TYPE_UGC,
                 musicVideoId = id,
+                durationText = duration,
+                publishedText = published,
             ),
         )
+    }
+
+    /** True for payload age text such as "hace 1 dia" or "4 hours ago". */
+    private fun isAgeText(text: String): Boolean {
+        val lower = text.lowercase()
+        return "hace " in lower || " ago" in lower ||
+            lower.startsWith("transmitido") || lower.startsWith("streamed")
     }
 
     private fun parseReel(renderer: JSONObject): CatalogItem? {
