@@ -50,12 +50,17 @@ fun rememberGamepadConnected(): Boolean {
     return connected
 }
 
+/**
+ * Only a real, physically connected controller counts: virtual devices and
+ * keyboards that merely report a D-pad source must not bring the labels up.
+ */
 fun hasGamepad(): Boolean = InputDevice.getDeviceIds().any { id ->
     val device = InputDevice.getDevice(id) ?: return@any false
+    if (device.isVirtual) return@any false
     val sources = device.sources
-    (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
-        (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
-        (sources and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
+    val isGamepad = (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+    val isJoystick = (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+    (isGamepad || isJoystick) && device.motionRanges.isNotEmpty()
 }
 
 /**
