@@ -582,11 +582,18 @@ private fun ShortsFeed(
             val seed = shorts.getOrNull(
                 SoniqraVideoState.shortsPage.value.coerceIn(0, shorts.lastIndex),
             ) ?: shorts.first()
-            YouTubeWebPlayer(
-                videoEmbedId(seed),
-                Modifier.fillMaxSize(),
-                shorts = true,
-            )
+            // Reserve the bottom strip for SONIQRA's floating
+            // navigation in portrait, so YouTube's own title,
+            // channel and buttons sit fully above it instead of
+            // underneath it. Landscape uses the sidebar: no reserve.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val reserveBottom = if (maxHeight > maxWidth) 88.dp else 0.dp
+                YouTubeWebPlayer(
+                    videoEmbedId(seed),
+                    Modifier.fillMaxSize().padding(bottom = reserveBottom),
+                    shorts = true,
+                )
+            }
         }
     }
     }
