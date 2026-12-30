@@ -383,7 +383,10 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
             "liked" -> graph.youtubeNormal.likedVideos()
             "watchLater" -> graph.youtubeNormal.watchLater()
             "shorts" -> graph.youtubeNormal.shorts()
-            else -> emptyList()
+            "playlists" -> graph.youtubeNormal.playlists()
+            else -> if (kind.startsWith("playlist:")) {
+                graph.youtubeNormal.playlistVideos(kind.removePrefix("playlist:"))
+            } else emptyList()
         }
     }.getOrDefault(emptyList())
 

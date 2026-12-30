@@ -79,7 +79,32 @@ internal fun YouTubeWebPlayer(
     val accent = LocalAccent.current
     fun js(script: String) { SoniqraShortsGamepad.webView?.evaluateJavascript(script, null) }
     fun shortsKey(key: Key): Boolean {
-        if (!shorts) return false
+        if (!shorts) {
+            // Normal video, total gamepad: A pause, double A like,
+            // X comments, Y channel, Select share, LB/RB seek,
+            // D-pad left/right seek too. Focus can still leave with
+            // up/down to SONIQRA navigation.
+            return when (key) {
+                Key.ButtonA, Key.DirectionCenter, Key.Enter -> {
+                    val pending = pendingA
+                    if (pending != null && pending.isActive) {
+                        pending.cancel(); pendingA = null
+                        js(SHORTS_CLICK_JS.replace("%WHAT%", "like"))
+                    } else {
+                        pendingA = scope.launch {
+                            delay(300); pendingA = null; js(SHORTS_TOGGLE_JS)
+                        }
+                    }
+                    true
+                }
+                Key.ButtonX -> { js(SHORTS_CLICK_JS.replace("%WHAT%", "comment")); true }
+                Key.ButtonY -> { js(SHORTS_CLICK_JS.replace("%WHAT%", "channel")); true }
+                Key.ButtonSelect -> { js(SHORTS_CLICK_JS.replace("%WHAT%", "share")); true }
+                Key.ButtonL1, Key.DirectionLeft -> { js(SEEK_JS.replace("%SEC%", "-10")); true }
+                Key.ButtonR1, Key.DirectionRight -> { js(SEEK_JS.replace("%SEC%", "10")); true }
+                else -> false
+            }
+        }
         return when (key) {
             Key.DirectionDown -> { js(SHORTS_STEP_JS.replace("%DIR%", "1")); true }
             Key.DirectionUp -> { js(SHORTS_STEP_JS.replace("%DIR%", "-1")); true }
@@ -157,7 +182,7 @@ internal fun YouTubeWebPlayer(
             .then(if (shorts) Modifier else Modifier.clip(RoundedCornerShape(14.dp)))
             .background(Color.Black)
             .then(
-                if (shorts) Modifier
+                if (true) Modifier
                     .onPreviewKeyEvent { event ->
                         event.type == KeyEventType.KeyDown && shortsKey(event.key)
                     }
@@ -180,6 +205,27 @@ internal fun YouTubeWebPlayer(
                     // page-finished: the script polls for the player,
                     // so unmute/fill land seconds earlier.
                     webViewClient = object : WebViewClient() {
+                        // Never leave the player for a white page: taps
+                        // and redirects that would navigate to home,
+                        // sign-in or another site are stopped here and
+                        // the watch/shorts page is reloaded instead.
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                        ): Boolean {
+                            val url = request?.url?.toString().orEmpty()
+                            val allowed = url.contains("m.youtube.com/watch") ||
+                                url.contains("m.youtube.com/shorts/") ||
+                                url.contains("youtube.com/watch") ||
+                                url.contains("accounts.google.com") ||
+                                url.contains("consent.youtube.com")
+                            if (!allowed && url.isNotBlank()) {
+                                view?.loadWatchPage(videoId, shorts)
+                                return true
+                            }
+                            return false
+                        }
+
                         override fun onPageStarted(
                             view: WebView?,
                             url: String?,
@@ -313,8 +359,18 @@ internal object SoniqraWebWarm {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             setBackgroundColor(android.graphics.Color.BLACK)
+            // Hardware surface: software rendering showed sound with
+            // a black picture on Guille's phone.
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
         }
 }
+
+private const val SEEK_JS = """
+(function(){
+  var v = document.querySelector('video');
+  if (v) v.currentTime = Math.max(0, v.currentTime + (%SEC%));
+})();
+"""
 
 private const val CHROME_MOBILE_UA =
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
@@ -343,11 +399,7 @@ private const val FILL_AND_UNMUTE_JS = """
     css.id = 'soniqra-css';
     css.textContent =
       'html,body{margin:0!important;padding:0!important;background:#000!important;overflow-x:hidden!important}' +
-      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}' +
-      '#player-container-id,.player-container{margin:0!important;padding:0!important;' +
-      'width:100%!important;max-width:100%!important;background:#000!important}' +
-      '.html5-video-player{width:100%!important;height:100%!important;background:#000!important}' +
-      'video{width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important}';
+      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}';
     document.head.appendChild(css);
   }
   function fix(){
@@ -364,7 +416,7 @@ private const val FILL_AND_UNMUTE_JS = """
     });
   }
   fix();
-  setInterval(fix, 400);
+  setInterval(fix, 700);
 })();
 """
 

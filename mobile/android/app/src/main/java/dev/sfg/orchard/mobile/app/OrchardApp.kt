@@ -387,7 +387,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                     )
                 }
                 if (!chromeHidden) {
-                    Box(Modifier.fillMaxSize().then(contentInset)) {
+                    Box(Modifier.fillMaxSize()) { // chrome edge-to-edge: sidebar reaches the notch
                         if (isFoldable) {
                             dev.sfg.orchard.mobile.ui.foldable.SoniqraSidebar(
                                 currentRoute = chromeRoute,

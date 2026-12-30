@@ -4,6 +4,7 @@ import dev.sfg.orchard.mobile.auth.YouTubeSession
 import dev.sfg.orchard.mobile.model.Artist
 import dev.sfg.orchard.mobile.model.CatalogItem
 import dev.sfg.orchard.mobile.model.MUSIC_VIDEO_TYPE_UGC
+import dev.sfg.orchard.mobile.model.Playlist
 import dev.sfg.orchard.mobile.model.Track
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,54 @@ class YouTubeNormalClient(
     suspend fun watchLater(): List<CatalogItem> {
         if (session() == null) return emptyList()
         return browse("VLWL")
+    }
+
+    /** The account's own playlists (Mi perfil > Playlists). */
+    suspend fun playlists(): List<CatalogItem> {
+        if (session() == null) return emptyList()
+        val out = mutableListOf<CatalogItem>()
+        for (browseId in listOf("FEplaylist_aggregation", "FElibrary")) {
+            val body = JSONObject().put("context", context()).put("browseId", browseId)
+            val json = post("browse", body) ?: continue
+            walk(json) { obj ->
+                obj.optJSONObject("playlistRenderer")?.let { r ->
+                    val id = r.optString("playlistId")
+                    val title = textOf(r, "title")
+                    if (id.isNotBlank() && title.isNotBlank()) {
+                        out += CatalogItem.Collection(Playlist(
+                            id = id, title = title,
+                            artworkUrl = bestThumb(r.optJSONObject("thumbnail")?.optJSONArray("thumbnails")),
+                            trackCount = r.optString("videoCount").toIntOrNull()
+                                ?: textOf(r, "videoCountText").filter(Char::isDigit).toIntOrNull(),
+                        ))
+                    }
+                }
+                obj.optJSONObject("lockupViewModel")?.let { l ->
+                    if (l.optString("contentType") == "LOCKUP_CONTENT_TYPE_PLAYLIST") {
+                        val id = l.optString("contentId")
+                        val meta = l.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")
+                        val title = meta?.optJSONObject("title")?.optString("content").orEmpty()
+                        val sources = l.optJSONObject("contentImage")
+                            ?.optJSONObject("collectionThumbnailViewModel")
+                            ?.optJSONObject("primaryThumbnail")?.optJSONObject("thumbnailViewModel")
+                            ?.optJSONObject("image")?.optJSONArray("sources")
+                        if (id.isNotBlank() && title.isNotBlank()) {
+                            out += CatalogItem.Collection(Playlist(
+                                id = id, title = title, artworkUrl = bestThumb(sources),
+                            ))
+                        }
+                    }
+                }
+            }
+            if (out.isNotEmpty()) break
+        }
+        return out.distinctBy { it.stableId }.take(48)
+    }
+
+    /** Videos inside one playlist. */
+    suspend fun playlistVideos(playlistId: String): List<CatalogItem> {
+        if (session() == null || playlistId.isBlank()) return emptyList()
+        return browse(if (playlistId.startsWith("VL")) playlistId else "VL$playlistId")
     }
 
     /**

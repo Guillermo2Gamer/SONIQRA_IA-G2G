@@ -97,6 +97,9 @@ internal object SoniqraVideoState {
     val historyVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
     val likedVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
     val watchLaterVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
+    val playlists = mutableStateOf<List<CatalogItem.Collection>>(emptyList())
+    val openPlaylist = mutableStateOf<CatalogItem.Collection?>(null)
+    val playlistVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
     val libraryLoading = mutableStateOf(false)
     val openChannel = mutableStateOf<CatalogItem.Performer?>(null)
     val channelVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
@@ -178,6 +181,9 @@ internal fun SoniqraVideosSpace(
     var historyVideos by SoniqraVideoState.historyVideos
     var likedVideos by SoniqraVideoState.likedVideos
     var watchLaterVideos by SoniqraVideoState.watchLaterVideos
+    var playlists by SoniqraVideoState.playlists
+    var openPlaylist by SoniqraVideoState.openPlaylist
+    var playlistVideos by SoniqraVideoState.playlistVideos
     var libraryLoading by SoniqraVideoState.libraryLoading
     // Fetch the account as soon as the space opens (not only on the
     // Mi perfil tab) so the sidebar can show the account photo on
@@ -208,6 +214,8 @@ internal fun SoniqraVideosSpace(
                     .filterIsInstance<CatalogItem.Song>()
                 watchLaterVideos = runCatching { onFetchSection("watchLater") }.getOrDefault(emptyList())
                     .filterIsInstance<CatalogItem.Song>()
+                playlists = runCatching { onFetchSection("playlists") }.getOrDefault(emptyList())
+                    .filterIsInstance<CatalogItem.Collection>()
             }
             accountLoaded = true
             libraryLoading = false
@@ -423,6 +431,18 @@ internal fun SoniqraVideosSpace(
                 history = historyVideos,
                 liked = likedVideos,
                 watchLater = watchLaterVideos,
+                playlists = playlists,
+                openPlaylist = openPlaylist,
+                playlistVideos = playlistVideos,
+                onOpenPlaylist = { pl ->
+                    openPlaylist = pl
+                    playlistVideos = emptyList()
+                    scope.launch {
+                        playlistVideos = runCatching {
+                            onFetchSection?.invoke("playlist:" + pl.playlist.id)
+                        }.getOrNull().orEmpty().filterIsInstance<CatalogItem.Song>()
+                    }
+                },
                 playingId = playingId,
                 onDownload = { downloadFor = it },
                 onPlay = { play(it) },
@@ -508,7 +528,7 @@ private fun DownloadChoices(
 ) {
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF17171C)).padding(16.dp),
+            .background(Color(0xFF14141E).copy(alpha = 0.92f)).border(1.dp, LocalAccent.current.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(16.dp),
     ) {
         Text("Descargar: ${target.title}", color = CanopyColors.Text, fontWeight = FontWeight.Bold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -673,6 +693,10 @@ private fun AccountSection(
     history: List<CatalogItem.Song>,
     liked: List<CatalogItem.Song>,
     watchLater: List<CatalogItem.Song>,
+    playlists: List<CatalogItem.Collection> = emptyList(),
+    openPlaylist: CatalogItem.Collection? = null,
+    playlistVideos: List<CatalogItem.Song> = emptyList(),
+    onOpenPlaylist: (CatalogItem.Collection) -> Unit = {},
     playingId: String?,
     onDownload: (CatalogItem.Song) -> Unit,
     onPlay: (CatalogItem.Song) -> Unit,
@@ -765,6 +789,60 @@ private fun AccountSection(
             onDownload = onDownload,
             onPlay = onPlay,
         )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            tr("Playlists", "Playlists"),
+            color = CanopyColors.Text,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        if (playlists.isEmpty()) {
+            Text(
+                if (loading) tr("Cargando…", "Loading…")
+                else tr("No salieron tus playlists todavía.", "Your playlists did not load yet."),
+                color = CanopyColors.MutedStrong, fontSize = 13.sp,
+            )
+        } else {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                playlists.forEach { pl ->
+                    Column(
+                        Modifier.width(168.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF14141C).copy(alpha = 0.88f))
+                            .border(1.dp, LocalAccent.current.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .soniqraFocus(RoundedCornerShape(14.dp))
+                            .clickable { onOpenPlaylist(pl) }
+                            .padding(8.dp),
+                    ) {
+                        ArtworkTile(pl.artworkUrl, pl.title,
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)), 10)
+                        Text(pl.title, color = CanopyColors.Text, fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp))
+                        val count = pl.playlist.trackCount
+                        if (count != null) Text(
+                            tr("$count videos", "$count videos"),
+                            color = CanopyColors.MutedStrong, fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+            openPlaylist?.let { pl ->
+                Spacer(Modifier.height(16.dp))
+                AccountVideoSection(
+                    title = pl.title,
+                    videos = playlistVideos,
+                    loading = loading || playlistVideos.isEmpty(),
+                    emptyText = tr("Cargando videos de la playlist…", "Loading playlist videos…"),
+                    playingId = playingId,
+                    onDownload = onDownload,
+                    onPlay = onPlay,
+                )
+            }
+        }
         Spacer(Modifier.height(18.dp))
         AccountVideoSection(
             title = tr("Ver más tarde", "Watch later"),
@@ -935,8 +1013,8 @@ private fun VideoGrid(
             dampingRatio = 0.9f, stiffness = 380f,
         ),
     )) {
-        val columns = if (maxWidth >= 560.dp) 3 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val columns = when { maxWidth >= 980.dp -> 5; maxWidth >= 680.dp -> 4; maxWidth >= 500.dp -> 3; else -> 2 }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             videos.chunked(columns).forEach { rowItems ->
                 // The player opens right above the tapped video, in place:
                 // nothing above it moves, so the scroll position stays.
@@ -946,7 +1024,7 @@ private fun VideoGrid(
                     null
                 }
                 if (playingHere != null) InlineVideoPlayer(playingHere)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rowItems.forEach { item ->
                         VideoCard(
                             item = item,
@@ -973,6 +1051,8 @@ private fun VideoCard(
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF12121A).copy(alpha = 0.86f))
+            .border(1.dp, LocalAccent.current.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
             .then(
                 if (selected) Modifier.border(2.dp, LocalAccent.current, RoundedCornerShape(14.dp))
                 else Modifier
@@ -1044,7 +1124,7 @@ private fun VideoCard(
                 .background(LocalAccent.current)
                 .soniqraFocus(RoundedCornerShape(999.dp))
                 .clickable(onClick = onDownload)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 11.dp, vertical = 6.dp),
         ) { Text("⬇ Descargar", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
     }
 }

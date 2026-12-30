@@ -45,7 +45,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.ui.unit.sp
@@ -160,7 +160,7 @@ fun OrchardDock(
                 listOf(
                     Triple(tr("Principal", "Home"), Icons.Rounded.Home, currentRoute == Routes.HOME && youtubeTab == 0) to selectYouTubeTab(0),
                     Triple(tr("Suscripciones", "Subscriptions"), Icons.Rounded.Subscriptions, currentRoute == Routes.HOME && youtubeTab == 1) to selectYouTubeTab(1),
-                    Triple("Shorts", Icons.Rounded.Bolt, currentRoute == Routes.HOME && youtubeTab == 2) to selectYouTubeTab(2),
+                    Triple("Shorts", Icons.Rounded.SmartDisplay, currentRoute == Routes.HOME && youtubeTab == 2) to selectYouTubeTab(2),
                     Triple(tr("Crear", "Create"), Icons.Rounded.AddCircleOutline, currentRoute == Routes.HOME && youtubeTab == 3) to selectYouTubeTab(3),
                     Triple(tr("Mi perfil", "My profile"), Icons.Rounded.AccountCircle, currentRoute == Routes.HOME && youtubeTab == 4) to selectYouTubeTab(4),
                 )

@@ -30,7 +30,7 @@ fun Modifier.soniqraFocus(shape: Shape): Modifier {
     val accent = LocalAccent.current
     val progress by animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f),
         label = "SoniqraFocus",
     )
     return this

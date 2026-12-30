@@ -51,7 +51,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.Icon
@@ -98,7 +98,7 @@ fun SoniqraSidebar(
             .fillMaxHeight()
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.45f)),
+                    listOf(Color(0xFF101018).copy(alpha = 0.94f), Color(0xFF101018).copy(alpha = 0.82f)),
                 ),
                 RectangleShape,
             )
@@ -107,15 +107,22 @@ fun SoniqraSidebar(
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            "SONIQRA IA",
-            color = Color.White,
-            fontSize = 21.sp,
-            maxLines = 1,
-            softWrap = false,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+        ) {
+            // Real logo beside the S, same height as the letters.
+            dev.sfg.orchard.mobile.ui.components.OrchardMark(Modifier.size(21.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "SONIQRA IA",
+                color = Color.White,
+                fontSize = 21.sp,
+                maxLines = 1,
+                softWrap = false,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
         // YouTube mode: the sidebar BECOMES YouTube navigation
         // (Principal / Suscripciones / Shorts / Crear / Mi perfil), like
         // YouTube. The music rows return with the Música button; the mini
@@ -132,7 +139,7 @@ fun SoniqraSidebar(
             SidebarRow(Icons.Rounded.Subscriptions, tr("Suscripciones", "Subscriptions"), currentRoute == Routes.HOME && tab == 1) {
                 selectYouTubeTab(1)
             }
-            SidebarRow(Icons.Rounded.Bolt, "Shorts", currentRoute == Routes.HOME && tab == 2) {
+            SidebarRow(Icons.Rounded.SmartDisplay, "Shorts", currentRoute == Routes.HOME && tab == 2) {
                 selectYouTubeTab(2)
             }
             SidebarRow(Icons.Rounded.AddCircleOutline, tr("Crear", "Create"), currentRoute == Routes.HOME && tab == 3) {
