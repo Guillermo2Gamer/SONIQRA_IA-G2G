@@ -151,7 +151,7 @@ fun SoniqraSidebar(
                 dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.TODO
             onSelect(Routes.HOME)
         }
-        SidebarRow(Icons.Rounded.Search, tr("Buscar", "Search"), currentRoute == Routes.SEARCH, onSearch)
+        SidebarRow(Icons.Rounded.Search, tr("Buscar", "Search"), currentRoute == Routes.SEARCH, onClick = onSearch)
         SidebarRow(Icons.Rounded.LibraryMusic, tr("Tu biblioteca", "Your library"), currentRoute == Routes.LIBRARY) {
             onSelect(Routes.LIBRARY)
         }
