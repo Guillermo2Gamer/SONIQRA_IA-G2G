@@ -408,7 +408,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
             val providerAudio = async {
                 runCatching { graph.streams.resolve(videoId) }.getOrNull()
             }
-            val direct = runCatching { graph.directVideo.candidates(videoId) }
+            val direct = runCatching { graph.directVideo.downloadCandidates(videoId) }
                 .getOrDefault(emptyList())
             val combined = direct.firstOrNull { it.soundCapped }?.let { capped ->
                 providerAudio.await()?.let { audio ->
@@ -507,14 +507,23 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             var directIndex = 0
+            // All clients' sources, resolved once per download; a 403
+            // refresh re-resolves for genuinely fresh URLs (the cache
+            // used to hand back the same condemned URL, 20041).
+            var directCache: List<dev.sfg.orchard.mobile.playback.VideoStreams>? = null
+            fun directSources(fresh: Boolean): List<dev.sfg.orchard.mobile.playback.VideoStreams> {
+                if (fresh) directCache = null
+                return directCache ?: runCatching {
+                    graph.directVideo.downloadCandidates(videoId)
+                }.getOrDefault(emptyList()).also { directCache = it }
+            }
             val routeFactories = mutableListOf<Pair<String, () -> Route?>>(
                 "proveedor" to { providerRoute(maxHeight) },
                 "proveedor 360p" to {
                     if (maxHeight == 360) null else providerRoute(360)
                 },
                 "directo + audio proveedor" to {
-                    val direct = runCatching { graph.directVideo.candidates(videoId) }
-                        .getOrDefault(emptyList())
+                    val direct = directSources(fresh = false)
                     val picture = direct.firstOrNull { it.height >= 720 } ?: direct.firstOrNull()
                     val audio = runCatching {
                         graph.streams.resolveAuthenticatedDirect(videoId)
@@ -524,8 +533,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                             "directo ${picture.height}p + audio proveedor",
                             picture.copy(sound = audio, soundCapped = false),
                             {
-                                runCatching { graph.directVideo.candidates(videoId) }
-                                    .getOrDefault(emptyList())
+                                directSources(fresh = true)
                                     .firstOrNull { it.height == picture.height }?.picture
                             },
                             {
@@ -540,10 +548,9 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                 },
             )
             // Every direct candidate gets its own turn, not just one.
-            repeat(6) {
+            repeat(12) {
                 routeFactories += "directo" to {
-                    val direct = runCatching { graph.directVideo.candidates(videoId) }
-                        .getOrDefault(emptyList())
+                    val direct = directSources(fresh = false)
                         .filter { !it.soundCapped }
                     val candidate = direct.getOrNull(directIndex++)
                     candidate?.let {
@@ -551,13 +558,11 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                             "directo ${it.source}",
                             it,
                             {
-                                runCatching { graph.directVideo.candidates(videoId) }
-                                    .getOrDefault(emptyList())
+                                directSources(fresh = true)
                                     .firstOrNull { c -> c.height == it.height }?.picture
                             },
                             {
-                                runCatching { graph.directVideo.candidates(videoId) }
-                                    .getOrDefault(emptyList())
+                                directSources(fresh = true)
                                     .firstOrNull { c -> c.height == it.height }?.sound
                             },
                         )
@@ -577,7 +582,11 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     val totalBytes = streams.picture.contentLength +
                         if (streams.picture.url == streams.sound.url) 0 else streams.sound.contentLength
                     var doneBytes = 0L
+                    var lastReportMs = 0L
                     fun report() {
+                        val now = System.currentTimeMillis()
+                        if (now - lastReportMs < 500) return
+                        lastReportMs = now
                         setVideoItem(
                             DownloadItem(
                                 track,
@@ -676,6 +685,9 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                                 }
                                 if (data.isEmpty()) break
                                 output.write(data)
+                                if (chunkBytes < RANGE_CHUNK_BYTES) {
+                                    chunkBytes = minOf(RANGE_CHUNK_BYTES, chunkBytes * 2)
+                                }
                                 got += data.size
                                 doneBytes += data.size
                                 report()
@@ -732,7 +744,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     errorMessage = "No se pudo descargar: $lastError",
                 ),
             )
-            showWarning("No se pudo descargar el video ($lastError). Inténtalo otra vez.")
+            showWarning("No se pudo descargar el video. Inténtalo otra vez.")
         }
     }
 

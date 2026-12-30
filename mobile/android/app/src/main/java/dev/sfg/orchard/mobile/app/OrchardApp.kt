@@ -468,8 +468,11 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 dev.sfg.orchard.mobile.ui.components.WarningBanner(
                     message = warning,
                     onDismiss = viewModel::dismissWarning,
+                    // Bottom, above navigation/mini player: Guille does
+                    // not want the download window at the top (20042).
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 118.dp)
                         .zIndex(100f),
                 )
 

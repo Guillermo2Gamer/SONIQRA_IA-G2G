@@ -374,14 +374,22 @@ private const val FILL_AND_UNMUTE_JS = """
     css.id = 'soniqra-css';
     css.textContent =
       'html,body{margin:0!important;padding:0!important;background:#000!important;overflow-x:hidden!important}' +
-      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}' +
+      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar,' +
+      'ytm-header-bar,header,#masthead,.mobile-topbar-header{display:none!important}' +
+      // No white strip, no grey play poster before the video starts:
+      // clean black while it loads (20042).
+      '#player,ytm-player,.player-container,.html5-video-player,' +
+      '.ytp-cued-thumbnail-overlay{background:#000!important}' +
+      '.ytp-cued-thumbnail-overlay,.ytp-large-play-button{display:none!important}' +
       // The page's own title/channel block under the player: SONIQRA
       // already shows the title once below, so this copy only
       // duplicated it (20041). Metadata only, never the player.
       'ytm-slim-video-metadata-renderer,ytm-video-description-header-renderer,' +
-      'ytm-slim-owner-renderer,.slim-video-information-title{display:none!important}';
+      'ytm-slim-owner-renderer,.slim-video-information-title,' +
+      'ytm-slim-video-metadata-section-renderer{display:none!important}';
     document.head.appendChild(css);
   }
+  var startedAt = Date.now();
   function fix(){
     style();
     if (window.scrollY > 0) window.scrollTo(0, 0);
@@ -392,11 +400,19 @@ private const val FILL_AND_UNMUTE_JS = """
     document.querySelectorAll('video').forEach(function(v){
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
-      if (v.paused) { var pr = v.play(); if (pr) pr.catch(function(){}); }
+      if (v.hasAttribute('poster')) v.removeAttribute('poster');
+      v.style.background = '#000';
+      // Autoplay help only at the start. Forcing play forever fought
+      // every pause (native tap, download banner, audio focus) and
+      // the video paused/resumed in an infinite cycle (20041).
+      if (v.paused && !window.__soniqraUserPaused &&
+          Date.now() - startedAt < 20000) {
+        var pr = v.play(); if (pr) pr.catch(function(){});
+      }
     });
   }
   fix();
-  setInterval(fix, 700);
+  setInterval(fix, 350);
 })();
 """
 

@@ -83,7 +83,13 @@ class DirectVideoResolver(
      * signed-in pass covers age-restricted or members-only videos. Every
      * candidate is probed with a bounded range before it is handed over.
      */
-    fun candidates(videoId: String): List<VideoStreams> {
+    /** Drops cached URLs: a 403-condemned URL must never be handed back. */
+    fun invalidate(videoId: String) {
+        candidatesCache.remove(videoId)
+    }
+
+    fun candidates(videoId: String, forceFresh: Boolean = false): List<VideoStreams> {
+        if (forceFresh) candidatesCache.remove(videoId)
         candidatesCache[videoId]
             ?.takeIf {
                 it.isNotEmpty() &&
@@ -125,6 +131,47 @@ class DirectVideoResolver(
         )
         if (ordered.isNotEmpty()) candidatesCache[videoId] = ordered
         return ordered
+    }
+
+    /**
+     * Every client's sources merged, for downloads: the playback race
+     * keeps only the first client that answers, but that client's URL
+     * can be refused mid-file (403 at several MB in 20041) while
+     * another client's serves the whole file. Downloads walk them all.
+     */
+    fun downloadCandidates(videoId: String): List<VideoStreams> {
+        val futures = CLIENTS.map { client ->
+            pool.submit(Callable {
+                runCatching { resolveAllWith(client, videoId, signedIn = false) }
+                    .getOrDefault(emptyList())
+            })
+        }
+        var all = futures.flatMap { future ->
+            runCatching { future.get(RACE_DEADLINE_MS, TimeUnit.MILLISECONDS) }
+                .getOrDefault(emptyList())
+        }
+        if (all.isEmpty() && !session()?.cookie.isNullOrBlank()) {
+            all = CLIENTS.flatMap { client ->
+                runCatching { resolveAllWith(client, videoId, signedIn = true) }
+                    .getOrDefault(emptyList())
+            }
+        }
+        return all.distinctBy { it.picture.url }
+            .sortedWith(
+                compareBy<VideoStreams> { it.soundCapped }
+                    .thenByDescending { it.picture.url == it.sound.url }
+                    .thenBy {
+                        when (it.height) {
+                            720 -> 0
+                            1080 -> 1
+                            480 -> 2
+                            360 -> 3
+                            240 -> 4
+                            144 -> 5
+                            else -> 6
+                        }
+                    },
+            )
     }
 
     private fun raceClients(videoId: String, signedIn: Boolean): List<VideoStreams> {
