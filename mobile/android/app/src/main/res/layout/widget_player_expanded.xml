@@ -143,10 +143,10 @@
       android:progressTint="#FFFF2E88" />
   <ImageView
       android:id="@+id/widget_equalizer"
-      android:layout_width="52dp"
-      android:layout_height="20dp"
-      android:layout_gravity="top|end"
-      android:layout_marginTop="6dp"
+      android:layout_width="44dp"
+      android:layout_height="14dp"
+      android:layout_gravity="bottom|end"
+      android:layout_marginBottom="10dp"
       android:layout_marginEnd="12dp"
       android:contentDescription="@null"
       android:scaleType="fitXY" />
