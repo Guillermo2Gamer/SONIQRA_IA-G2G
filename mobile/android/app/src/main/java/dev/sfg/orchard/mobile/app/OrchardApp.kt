@@ -334,7 +334,9 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 // outline only turns green while a download runs, filling with
                 // the download progress; afterwards it returns to the theme
                 // accent. It never follows the song progress.
-                if (!chromeHidden) {
+                if (!chromeHidden &&
+                    !dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()
+                ) {
                     // The island is only for downloads: showing the current
                     // song all the time made the pill span the whole width
                     // and cover the search bar in portrait. In portrait it

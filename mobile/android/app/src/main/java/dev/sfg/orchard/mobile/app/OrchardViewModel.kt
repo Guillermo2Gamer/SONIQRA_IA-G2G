@@ -443,7 +443,19 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         showWarning("Descargando audio en calidad ${if (quality == AudioQuality.HIGH) "alta" else "normal"}: ${track.title}")
     }
 
-    /** Downloads the picture (and its separate soundtrack) at up to [maxHeight] lines. */
+    /**
+     * Downloads a normal video as ONE playable MP4 (picture + sound
+     * muxed) in Movies/SONIQRA, listed in Descargas with island
+     * progress. Routes, in order: provider picture+sound (PO token,
+     * uncapped), direct 720p+ picture with provider sound, direct
+     * uncapped candidate. Every file is fetched in bounded Range
+     * chunks: a plain GET is refused 403 by googlevideo (verified
+     * live), which is why downloads used to fail outright, and
+     * direct sound/low picture are cut past ~1 MB without the
+     * provider token. Completeness is checked against the known
+     * content length before muxing; a route that fails falls
+     * through to the next instead of dying.
+     */
     fun downloadVideoFile(track: Track, maxHeight: Int) {
         val videoId = track.musicVideoId.ifBlank { track.id }
         showWarning("Descargando video ${maxHeight}p: ${track.title}")
@@ -453,64 +465,210 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         }
         setVideoItem(DownloadItem(track, dev.sfg.orchard.mobile.download.DownloadStatus.DOWNLOADING))
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val streams = graph.streams.resolveVideo(videoId, maxHeight)
-                val dir = java.io.File(
-                    getApplication<android.app.Application>()
-                        .getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "SONIQRA",
-                ).apply { mkdirs() }
-                val base = track.title.ifBlank { videoId }
-                    .replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { videoId }
-                var doneBytes = 0L
-                fun save(stream: dev.sfg.orchard.mobile.playback.ResolvedStream, suffix: String) {
-                    val conn = java.net.URL(stream.url).openConnection() as java.net.HttpURLConnection
-                    stream.requestHeaders.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-                    val total = conn.contentLengthLong.coerceAtLeast(0L)
-                    conn.inputStream.use { input ->
-                        java.io.File(dir, "$base-${streams.height}p$suffix").outputStream().use { output ->
-                            val buffer = ByteArray(64 * 1024)
-                            var read: Int
-                            var fileBytes = 0L
-                            while (input.read(buffer).also { read = it } > 0) {
-                                output.write(buffer, 0, read)
-                                fileBytes += read
-                                val overall = doneBytes + fileBytes
-                                setVideoItem(
-                                    DownloadItem(
-                                        track,
-                                        dev.sfg.orchard.mobile.download.DownloadStatus.DOWNLOADING,
-                                        progress = if (total > 0) (fileBytes.toFloat() / total).coerceIn(0f, 1f) else 0f,
-                                        bytesDownloaded = overall,
-                                        totalBytes = doneBytes + total,
-                                    ),
-                                )
+            val dir = java.io.File(
+                getApplication<android.app.Application>()
+                    .getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "SONIQRA",
+            ).apply { mkdirs() }
+            val base = track.title.ifBlank { videoId }
+                .replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { videoId }
+            var lastError = "sin fuentes"
+            val routes = mutableListOf<Pair<String, () -> dev.sfg.orchard.mobile.playback.VideoStreams?>>(
+                "proveedor" to {
+                    runCatching { graph.streams.resolveVideo(videoId, maxHeight) }.getOrNull()
+                },
+                "directo 720p + audio proveedor" to {
+                    val direct = runCatching { graph.directVideo.candidates(videoId) }
+                        .getOrDefault(emptyList())
+                    val picture = direct.firstOrNull { it.height >= 720 } ?: direct.firstOrNull()
+                    val audio = runCatching { graph.streams.resolve(videoId) }.getOrNull()
+                    if (picture != null && audio != null) {
+                        picture.copy(sound = audio, soundCapped = false)
+                    } else {
+                        null
+                    }
+                },
+                "directo" to {
+                    runCatching { graph.directVideo.candidates(videoId) }
+                        .getOrDefault(emptyList())
+                        .firstOrNull { !it.soundCapped }
+                },
+            )
+            for ((routeName, resolve) in routes) {
+                val streams = resolve()
+                if (streams == null) {
+                    lastError = "$routeName: sin fuentes"
+                    continue
+                }
+                val result = runCatching {
+                    val totalBytes = streams.picture.contentLength +
+                        if (streams.picture.url == streams.sound.url) 0 else streams.sound.contentLength
+                    var doneBytes = 0L
+                    fun report() {
+                        setVideoItem(
+                            DownloadItem(
+                                track,
+                                dev.sfg.orchard.mobile.download.DownloadStatus.DOWNLOADING,
+                                progress = if (totalBytes > 0) {
+                                    (doneBytes.toFloat() / totalBytes).coerceIn(0f, 0.98f)
+                                } else {
+                                    0f
+                                },
+                                bytesDownloaded = doneBytes,
+                                totalBytes = totalBytes,
+                            ),
+                        )
+                    }
+                    fun fetch(
+                        stream: dev.sfg.orchard.mobile.playback.ResolvedStream,
+                        file: java.io.File,
+                    ) {
+                        val total = stream.contentLength
+                        var got = 0L
+                        file.outputStream().use { output ->
+                            while (total <= 0 || got < total) {
+                                val end = if (total > 0) {
+                                    minOf(got + RANGE_CHUNK_BYTES - 1, total - 1)
+                                } else {
+                                    got + RANGE_CHUNK_BYTES - 1
+                                }
+                                var chunk: ByteArray? = null
+                                var lastCode = 0
+                                repeat(3) {
+                                    if (chunk != null) return@repeat
+                                    runCatching {
+                                        val conn = java.net.URL(stream.url)
+                                            .openConnection() as java.net.HttpURLConnection
+                                        stream.requestHeaders.forEach { (k, v) ->
+                                            conn.setRequestProperty(k, v)
+                                        }
+                                        conn.setRequestProperty("Range", "bytes=$got-$end")
+                                        conn.connectTimeout = 15_000
+                                        conn.readTimeout = 30_000
+                                        lastCode = conn.responseCode
+                                        if (lastCode == 200 || lastCode == 206) {
+                                            chunk = conn.inputStream.use { it.readBytes() }
+                                        }
+                                    }
+                                }
+                                val data = chunk
+                                    ?: error("HTTP $lastCode en el byte $got")
+                                if (data.isEmpty()) break
+                                output.write(data)
+                                got += data.size
+                                doneBytes += data.size
+                                report()
+                                if (total <= 0 && data.size < RANGE_CHUNK_BYTES) break
                             }
-                            doneBytes += fileBytes
+                        }
+                        check(total <= 0 || got == total) {
+                            "descarga incompleta: $got de $total bytes"
                         }
                     }
+                    val outFile = java.io.File(dir, "$base-${streams.height}p.mp4")
+                    if (streams.picture.url == streams.sound.url) {
+                        fetch(streams.picture, outFile)
+                    } else {
+                        val picFile = java.io.File(dir, ".$base-pic.tmp")
+                        val audFile = java.io.File(dir, ".$base-aud.tmp")
+                        try {
+                            fetch(streams.picture, picFile)
+                            fetch(streams.sound, audFile)
+                            muxMp4(picFile, audFile, outFile)
+                        } finally {
+                            picFile.delete()
+                            audFile.delete()
+                        }
+                    }
+                    check(outFile.length() > 0) { "archivo vacío" }
+                    outFile to streams.height
                 }
-                save(streams.picture, ".mp4")
-                save(streams.sound, "-audio.m4a")
-                streams.height
-            }.onSuccess { height ->
-                val current = mutableVideoDownloads.value.firstOrNull { it.track.id == track.id }
-                setVideoItem(
-                    (current ?: DownloadItem(track)).copy(
-                        status = dev.sfg.orchard.mobile.download.DownloadStatus.COMPLETED,
-                        progress = 1f,
-                    ),
-                )
-                showWarning("Video descargado en ${height}p (con su audio aparte) en Movies/SONIQRA")
-            }.onFailure {
-                setVideoItem(
-                    DownloadItem(
-                        track,
-                        dev.sfg.orchard.mobile.download.DownloadStatus.FAILED,
-                        errorMessage = "No se pudo descargar el video",
-                    ),
-                )
-                showWarning("No se pudo descargar el video. Inténtalo otra vez.")
+                val done = result.getOrNull()
+                if (done != null) {
+                    val (outFile, height) = done
+                    setVideoItem(
+                        DownloadItem(
+                            track,
+                            dev.sfg.orchard.mobile.download.DownloadStatus.COMPLETED,
+                            progress = 1f,
+                            bytesDownloaded = outFile.length(),
+                            totalBytes = outFile.length(),
+                            filePath = outFile.absolutePath,
+                            mimeType = "video/mp4",
+                            downloadedAtMs = System.currentTimeMillis(),
+                        ),
+                    )
+                    showWarning("Video descargado en ${height}p con sonido en Movies/SONIQRA")
+                    return@launch
+                }
+                lastError = "$routeName: ${result.exceptionOrNull()?.message ?: "error"}"
             }
+            setVideoItem(
+                DownloadItem(
+                    track,
+                    dev.sfg.orchard.mobile.download.DownloadStatus.FAILED,
+                    errorMessage = "No se pudo descargar: $lastError",
+                ),
+            )
+            showWarning("No se pudo descargar el video ($lastError). Inténtalo otra vez.")
+        }
+    }
+
+    /** Muxes separate avc1 picture + mp4a sound files into one MP4. */
+    private fun muxMp4(picture: java.io.File, sound: java.io.File, out: java.io.File) {
+        val picExtractor = android.media.MediaExtractor()
+        val audExtractor = android.media.MediaExtractor()
+        var muxer: android.media.MediaMuxer? = null
+        try {
+            picExtractor.setDataSource(picture.absolutePath)
+            audExtractor.setDataSource(sound.absolutePath)
+            fun trackOf(extractor: android.media.MediaExtractor, prefix: String): Int {
+                for (i in 0 until extractor.trackCount) {
+                    val mime = extractor.getTrackFormat(i)
+                        .getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+                    if (mime.startsWith(prefix)) return i
+                }
+                error("sin pista $prefix para unir")
+            }
+            val picTrack = trackOf(picExtractor, "video/")
+            val audTrack = trackOf(audExtractor, "audio/")
+            picExtractor.selectTrack(picTrack)
+            audExtractor.selectTrack(audTrack)
+            muxer = android.media.MediaMuxer(
+                out.absolutePath,
+                android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
+            )
+            val outPic = muxer.addTrack(picExtractor.getTrackFormat(picTrack))
+            val outAud = muxer.addTrack(audExtractor.getTrackFormat(audTrack))
+            muxer.start()
+            val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+            fun pump(extractor: android.media.MediaExtractor, outTrack: Int) {
+                val info = android.media.MediaCodec.BufferInfo()
+                while (true) {
+                    buffer.clear()
+                    val size = extractor.readSampleData(buffer, 0)
+                    if (size < 0) break
+                    info.offset = 0
+                    info.size = size
+                    info.presentationTimeUs = extractor.sampleTime
+                    info.flags = if (
+                        extractor.sampleFlags and
+                        android.media.MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                    ) {
+                        android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                    } else {
+                        0
+                    }
+                    muxer.writeSampleData(outTrack, buffer, info)
+                    extractor.advance()
+                }
+            }
+            pump(picExtractor, outPic)
+            pump(audExtractor, outAud)
+            muxer.stop()
+        } finally {
+            runCatching { muxer?.release() }
+            picExtractor.release()
+            audExtractor.release()
         }
     }
 
@@ -684,3 +842,5 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         const val TAG = "OrchardViewModel"
     }
 }
+
+private const val RANGE_CHUNK_BYTES = 1024L * 1024

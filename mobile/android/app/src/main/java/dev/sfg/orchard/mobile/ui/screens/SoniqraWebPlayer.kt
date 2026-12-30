@@ -80,7 +80,7 @@ internal fun YouTubeWebPlayer(
     }
     Box(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .then(if (shorts) Modifier else Modifier.clip(RoundedCornerShape(14.dp)))
             .background(Color.Black),
     ) {
         AndroidView(
@@ -104,7 +104,7 @@ internal fun YouTubeWebPlayer(
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            view?.evaluateJavascript(FILL_AND_UNMUTE_JS, null)
+                            view?.evaluateJavascript(if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null)
                         }
                     }
                     webChromeClient = object : WebChromeClient() {
@@ -135,7 +135,8 @@ internal fun YouTubeWebPlayer(
             },
         )
         // Always-visible fullscreen, above the page control bar.
-        Box(
+        // Shorts keep only YouTube's own buttons: none of ours.
+        if (!shorts) Box(
             Modifier.align(Alignment.BottomEnd)
                 .padding(end = 10.dp, bottom = 48.dp)
                 .size(40.dp)
@@ -226,5 +227,27 @@ private const val FULLSCREEN_JS = """
           document.querySelector('.html5-video-player') || v;
   if (p && p.requestFullscreen) p.requestFullscreen();
   else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+})();
+"""
+
+// Shorts: never hide or pin anything (that broke YouTube's own
+// buttons into a double layer); only unmute and play.
+private const val UNMUTE_ONLY_JS = """
+(function(){
+  if (window.__soniqraUnmute) return;
+  window.__soniqraUnmute = 1;
+  function fix(){
+    var unmute = document.querySelector(
+      '.ytp-unmute, button[aria-label*="Activar sonido" i], ' +
+      'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
+    if (unmute) unmute.click();
+    document.querySelectorAll('video').forEach(function(v){
+      if (v.muted) v.muted = false;
+      if (v.volume < 1) v.volume = 1;
+      if (v.paused) { var pr = v.play(); if (pr) pr.catch(function(){}); }
+    });
+  }
+  fix();
+  setInterval(fix, 900);
 })();
 """

@@ -58,6 +58,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import dev.sfg.orchard.mobile.ui.motion.pressScale
 import dev.sfg.orchard.mobile.ui.motion.riseIn
@@ -124,10 +125,34 @@ fun DownloadsScreen(
                 )
             }
             items(completed, key = { "completed_${it.track.id}" }) { item ->
+                val context = LocalContext.current
                 DownloadedTrackRow(
                     modifier = Modifier.animateItem().riseIn(cascadeOnScroll = true),
                     item = item,
-                    onPlay = { onPlay(item.track) },
+                    onPlay = {
+                        // A downloaded video is one MP4 on disk: play
+                        // it offline instead of resolving a stream.
+                        val file = java.io.File(item.filePath)
+                        if (item.mimeType.startsWith("video/") && file.exists()) {
+                            runCatching {
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    context,
+                                    context.packageName + ".provider",
+                                    file,
+                                )
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                    ).setDataAndType(uri, "video/mp4")
+                                        .addFlags(
+                                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                        ),
+                                )
+                            }.onFailure { onPlay(item.track) }
+                        } else {
+                            onPlay(item.track)
+                        }
+                    },
                     onDelete = { onRemoveDownload(item.track.id) },
                 )
             }

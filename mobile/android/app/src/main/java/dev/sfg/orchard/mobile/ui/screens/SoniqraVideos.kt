@@ -534,11 +534,9 @@ private fun videoEmbedId(item: CatalogItem.Song): String =
     item.track.musicVideoId.ifBlank { item.track.id }
 
 /**
- * Immersive Shorts, like YouTube in both orientations: the 9:16 video fills
- * the useful area (full width in portrait, full height in landscape, never
- * cropped), the blurred thumbnail fills whatever is left, title/channel sit
- * at the bottom over a gradient and actions run down the right side.
- * Swipe up/down for the next Short. No header, search or hint text here.
+ * Immersive Shorts: YouTube's own native Shorts page, one single
+ * layer, full area above SONIQRA navigation. Only YouTube's buttons
+ * (like, comment, share, title) show; none of ours over them.
  */
 @Composable
 private fun ShortsFeed(
@@ -546,7 +544,6 @@ private fun ShortsFeed(
     loading: Boolean,
     onDownload: (CatalogItem.Song) -> Unit,
 ) {
-    var commentsFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
     Box(Modifier.fillMaxSize()) {
     when {
         loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -571,166 +568,21 @@ private fun ShortsFeed(
             )
         }
         else -> {
-            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-                initialPage = SoniqraVideoState.shortsPage.value
-                    .coerceIn(0, (shorts.size - 1).coerceAtLeast(0)),
-            ) { shorts.size }
-            LaunchedEffect(pagerState) {
-                androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
-                    .collect { SoniqraVideoState.shortsPage.value = it }
-            }
-            val prefetchResolver = LocalVideoResolver.current
-            LaunchedEffect(pagerState.currentPage, shorts) {
-                val resolver = prefetchResolver ?: return@LaunchedEffect
-                for (ahead in 1..2) {
-                    val next = shorts.getOrNull(pagerState.currentPage + ahead)
-                        ?: continue
-                    launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { resolver(videoEmbedId(next)) }
-                    }
-                }
-            }
-            androidx.compose.foundation.pager.VerticalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize().background(Color.Black),
-            ) { page ->
-                val item = shorts[page]
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // Blurred thumbnail behind everything, so the area the
-                    // 9:16 video does not cover is never a dead black box.
-                    ArtworkTile(
-                        item.artworkUrl,
-                        item.title,
-                        Modifier.fillMaxSize().blur(28.dp),
-                        0,
-                        pixels = 360,
-                    )
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                    // Largest 9:16 box that fits: portrait fills the width,
-                    // landscape fills the height and centers, sidebar and
-                    // navigation stay outside this area.
-                    // Portrait navigation floats over the content, so the
-                    // useful area ends above it; landscape has the sidebar
-                    // on the side and the full height is useful.
-                    // Portrait fills the whole area down to the
-                    // navigation (the player crops to fill, like
-                    // YouTube); landscape centers the 9:16 column.
-                    val portrait = maxWidth <= maxHeight
-                    val videoWidth = if (portrait) maxWidth else minOf(maxWidth, maxHeight * 9 / 16)
-                    val videoHeight = if (portrait) maxHeight else videoWidth * 16 / 9
-                    Box(
-                        Modifier.size(width = videoWidth, height = videoHeight)
-                            .align(Alignment.Center),
-                    ) {
-                        if (page == pagerState.currentPage) {
-                            NativeVideoPlayer(
-                                videoEmbedId(item),
-                                Modifier.fillMaxSize(),
-                                loop = true,
-                                showControls = false,
-                                fillCrop = true,
-                            )
-                        } else {
-                            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 0, pixels = 720)
-                        }
-                        // Bottom gradient so title/channel read over any frame.
-                        Box(
-                            Modifier.align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .fillMaxHeight(0.32f)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
-                                    ),
-                                ),
-                        )
-                        Column(
-                            Modifier.align(Alignment.BottomStart)
-                                .padding(start = 14.dp, end = 84.dp, bottom = 92.dp),
-                        ) {
-                            if (item.track.artist.isNotBlank()) {
-                                Text(
-                                    item.track.artist,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                            }
-                            Text(
-                                item.title,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        // Actions down the right side, clear of the title.
-                        Column(
-                            Modifier.align(Alignment.BottomEnd)
-                                .padding(end = 12.dp, bottom = 92.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            ShortsLikeButton(videoEmbedId(item))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    Modifier.size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.45f))
-                                        .soniqraFocus(CircleShape)
-                                        .clickable { commentsFor = item },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.ChatBubbleOutline,
-                                        contentDescription = tr("Comentarios", "Comments"),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                                Text(
-                                    tr("Comentarios", "Comments"),
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Box(
-                                Modifier.size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.45f))
-                                    .soniqraFocus(CircleShape)
-                                    .clickable { onDownload(item) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    "⬇",
-                                    color = Color.White,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                            Text(
-                                tr("Descargar", "Download"),
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-    commentsFor?.let { target ->
-        Box(
-            Modifier.align(Alignment.BottomCenter)
-                .padding(horizontal = 12.dp, vertical = 86.dp),
-        ) {
-            CommentsPanel(videoEmbedId(target)) { commentsFor = null }
+            // One single native layer: YouTube's own Shorts page with
+            // Guille's session, full area above SONIQRA navigation.
+            // Its like/comment/share/title are the only buttons on
+            // screen; our earlier overlay column duplicated them over
+            // the native ones (double layer in his screenshot), so
+            // nothing of ours is drawn over a Short anymore. The
+            // native feed itself swipes to the next Short.
+            val seed = shorts.getOrNull(
+                SoniqraVideoState.shortsPage.value.coerceIn(0, shorts.lastIndex),
+            ) ?: shorts.first()
+            YouTubeWebPlayer(
+                videoEmbedId(seed),
+                Modifier.fillMaxSize(),
+                shorts = true,
+            )
         }
     }
     }
