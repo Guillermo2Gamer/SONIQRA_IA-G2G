@@ -50,6 +50,7 @@ import dev.sfg.orchard.mobile.songlinks.LinkResolution
 import dev.sfg.orchard.mobile.songlinks.SongLinksCoordinator
 import dev.sfg.orchard.mobile.songlinks.SongShareState
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -387,10 +388,11 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         videoId: String,
     ): List<dev.sfg.orchard.mobile.playback.VideoStreams> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+          coroutineScope {
             // Provider audio resolves in parallel with the direct
             // clients: a long video needs it (direct sound is capped),
             // a Short does not and never waits for it.
-            val providerAudio = kotlinx.coroutines.async {
+            val providerAudio = async {
                 runCatching { graph.streams.resolve(videoId) }.getOrNull()
             }
             val direct = runCatching { graph.directVideo.candidates(videoId) }
@@ -414,6 +416,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                 null
             }
             listOfNotNull(combined) + direct + listOfNotNull(providerVideo)
+          }
         }
 
     /** Like state/counts, comments and posting for one video or Short. */
