@@ -179,6 +179,14 @@ internal fun SoniqraVideosSpace(
     var likedVideos by SoniqraVideoState.likedVideos
     var watchLaterVideos by SoniqraVideoState.watchLaterVideos
     var libraryLoading by SoniqraVideoState.libraryLoading
+    // Fetch the account as soon as the space opens (not only on the
+    // Mi perfil tab) so the sidebar can show the account photo on
+    // "Mi perfil", like YouTube's native profile button.
+    LaunchedEffect(Unit) {
+        if (account == null && onFetchAccount != null) {
+            account = runCatching { onFetchAccount.invoke() }.getOrNull()
+        }
+    }
     LaunchedEffect(videoTab) {
         if (videoTab == 2) onPauseMusic?.invoke()
         if (videoTab == 2 && !shortsLoaded && onFetchSection != null) {
@@ -927,7 +935,7 @@ private fun VideoGrid(
             dampingRatio = 0.9f, stiffness = 380f,
         ),
     )) {
-        val columns = if (maxWidth >= 720.dp) 3 else 2
+        val columns = if (maxWidth >= 560.dp) 3 else 2
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             videos.chunked(columns).forEach { rowItems ->
                 // The player opens right above the tapped video, in place:
@@ -1117,11 +1125,12 @@ private fun NativeVideoPlayer(
     val prefs = remember {
         context.getSharedPreferences("soniqra_video", android.content.Context.MODE_PRIVATE)
     }
-    // Normal videos: once native sources have failed end to end on
-    // this network, go straight to the web player instead of spending
-    // ~19 s re-proving it on every video. Shorts stay native.
-    val webDirect = !loop && !session.forceNative.value &&
-        prefs.getBoolean("native_broken", false)
+    // Normal videos: the integrated native YouTube player is the
+    // main route (Guille confirmed it loads fast); tapping a card
+    // opens it directly instead of spending seconds probing direct
+    // sources first. Direct sources remain only if he asks for them
+    // with the retry icon. Shorts stay native too.
+    val webDirect = !loop && !session.forceNative.value
     LaunchedEffect(videoId, webDirect) {
         if (webDirect) {
             showEmbed = true

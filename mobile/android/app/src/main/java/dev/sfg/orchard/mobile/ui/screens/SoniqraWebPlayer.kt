@@ -382,13 +382,21 @@ private const val FULLSCREEN_JS = """
 })();
 """
 
-// Shorts: never hide or pin anything (that broke YouTube's own
-// buttons into a double layer); only unmute and play.
+// Shorts: never hide or pin the player or its buttons (that broke
+// YouTube's own buttons into a double layer); only unmute, play, and
+// hide YouTube's bottom pivot bar (Principal/Shorts/Suscripciones/Tu),
+// which SONIQRA's own sidebar/bottom navigation replaces.
 private const val UNMUTE_ONLY_JS = """
 (function(){
   if (window.__soniqraUnmute) return;
   window.__soniqraUnmute = 1;
   function fix(){
+    if (document.head && !document.getElementById('soniqra-nopivot')) {
+      var css = document.createElement('style');
+      css.id = 'soniqra-nopivot';
+      css.textContent = 'ytm-pivot-bar-renderer{display:none!important}';
+      document.head.appendChild(css);
+    }
     var unmute = document.querySelector(
       '.ytp-unmute, button[aria-label*="Activar sonido" i], ' +
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');

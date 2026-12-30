@@ -323,9 +323,19 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
      * when normal YouTube returns nothing (offline / signed out guest wall).
      */
     suspend fun videoSuggestions(): dev.sfg.orchard.mobile.ui.screens.VideoFeed {
-        val subscriptions = runCatching { graph.youtubeNormal.subscriptions() }
-            .getOrDefault(emptyList())
-        var home = runCatching { graph.youtubeNormal.home() }.getOrDefault(emptyList())
+        // Parallel: Principal must feel native-fast; subscriptions and
+        // home are independent session requests, never sequential.
+        val (subscriptions, home) = kotlinx.coroutines.coroutineScope {
+            val subs = async {
+                runCatching { graph.youtubeNormal.subscriptions() }
+                    .getOrDefault(emptyList())
+            }
+            val homeFeed = async {
+                runCatching { graph.youtubeNormal.home() }
+                    .getOrDefault(emptyList())
+            }
+            subs.await() to homeFeed.await()
+        }
         // No music fallback: this space is normal YouTube only.
         val subIds = subscriptions.map { it.stableId }.toSet()
         return dev.sfg.orchard.mobile.ui.screens.VideoFeed(

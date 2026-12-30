@@ -34,6 +34,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +69,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.sfg.orchard.mobile.ui.components.ArtworkTile
 import dev.sfg.orchard.mobile.ui.components.dockGlass
 import dev.sfg.orchard.mobile.ui.components.soniqraFocus
 import dev.sfg.orchard.mobile.ui.components.tr
@@ -96,7 +102,8 @@ fun SoniqraSidebar(
                 ),
                 RectangleShape,
             )
-            .padding(start = 10.dp, end = 10.dp, top = 52.dp, bottom = 8.dp)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
+            .padding(start = 14.dp, end = 10.dp, top = 52.dp, bottom = 8.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -131,7 +138,11 @@ fun SoniqraSidebar(
             SidebarRow(Icons.Rounded.AddCircleOutline, tr("Crear", "Create"), currentRoute == Routes.HOME && tab == 3) {
                 selectYouTubeTab(3)
             }
-            SidebarRow(Icons.Rounded.AccountCircle, tr("Mi perfil", "My profile"), currentRoute == Routes.HOME && tab == 4) {
+            SidebarRow(
+                Icons.Rounded.AccountCircle, tr("Mi perfil", "My profile"),
+                currentRoute == Routes.HOME && tab == 4,
+                avatarUrl = dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.account.value?.avatarUrl.orEmpty(),
+            ) {
                 selectYouTubeTab(4)
             }
         } else {
@@ -171,7 +182,13 @@ fun SoniqraSidebar(
 }
 
 @Composable
-private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun SidebarRow(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    avatarUrl: String = "",
+    onClick: () -> Unit,
+) {
     val background by animateColorAsState(
         if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
         tween(180),
@@ -188,12 +205,17 @@ private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, onCl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
-            modifier = Modifier.size(24.dp),
-        )
+        if (avatarUrl.isNotBlank()) {
+            // Account photo, like YouTube's native profile button.
+            ArtworkTile(avatarUrl, label, Modifier.size(26.dp).clip(CircleShape), 999)
+        } else {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(24.dp),
+            )
+        }
         Text(
             label,
             color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
