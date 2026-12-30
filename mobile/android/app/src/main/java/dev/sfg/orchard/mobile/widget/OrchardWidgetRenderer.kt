@@ -47,6 +47,10 @@ import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
 
 internal object OrchardWidgetRenderer {
+    private var cachedArtworkUrl: String? = null
+    private var cachedArtwork: Bitmap? = null
+    private var cachedAccent: Int = ORCHARD_MINT
+
     suspend fun updateAll(
         context: Context,
         state: OrchardWidgetState,
@@ -62,16 +66,28 @@ internal object OrchardWidgetRenderer {
         if (playerIds.isEmpty() && recentIds.isEmpty()) return
 
         val loader = WidgetArtworkLoader(context, client)
+        val currentUrl = state.currentTrack?.artworkUrl
         val artwork = coroutineScope {
             (listOf(state.currentTrack) + state.recentlyPlayed.take(4))
-                .map { track -> async { track?.artworkUrl?.let { loader.load(it) } } }
+                .mapIndexed { index, track ->
+                    async {
+                        when {
+                            index == 0 && currentUrl != null && currentUrl == cachedArtworkUrl ->
+                                cachedArtwork
+                            else -> track?.artworkUrl?.let { loader.load(it) }
+                        }
+                    }
+                }
                 .awaitAll()
         }
+        cachedArtworkUrl = currentUrl
+        cachedArtwork = artwork.firstOrNull()
         val currentArtwork = artwork.firstOrNull()
         val recentArtwork = artwork.drop(1)
         val accent = currentArtwork?.let(::dominantAccent)
             ?: recentArtwork.firstOrNull { it != null }?.let(::dominantAccent)
             ?: ORCHARD_MINT
+        cachedAccent = accent
 
         playerIds.forEach { id ->
             val minHeight = manager.getAppWidgetOptions(id)
@@ -139,6 +155,10 @@ internal object OrchardWidgetRenderer {
             0
         }
         views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progress, false)
+        views.setImageViewBitmap(
+            R.id.widget_equalizer,
+            equalizerBitmap(state.isPlaying, state.positionMs),
+        )
         views.setImageViewResource(
             R.id.widget_play_pause,
             if (state.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
@@ -239,6 +259,70 @@ internal object OrchardWidgetRenderer {
         return views
     }
 
+    /** Light tick while playing: progress + equalizer only, no artwork reload. */
+    fun updateProgress(context: Context, state: OrchardWidgetState) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(context, OrchardPlayerWidgetProvider::class.java)
+        )
+        if (ids.isEmpty()) return
+        val progress = if (state.durationMs > 0) {
+            ((state.positionMs.coerceIn(0, state.durationMs) * PROGRESS_MAX) / state.durationMs).toInt()
+        } else {
+            0
+        }
+        ids.forEach { id ->
+            val minHeight = manager.getAppWidgetOptions(id)
+                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            val layout = if (minHeight >= EXPANDED_HEIGHT_DP) {
+                R.layout.widget_player_expanded
+            } else {
+                R.layout.widget_player_compact
+            }
+            val views = RemoteViews(context.packageName, layout)
+            views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progress, false)
+            views.setImageViewBitmap(
+                R.id.widget_equalizer,
+                equalizerBitmap(state.isPlaying, state.positionMs),
+            )
+            manager.partiallyUpdateAppWidget(id, views)
+        }
+    }
+
+    /** Pink bars over the card; flat and still while paused. */
+    private fun equalizerBitmap(playing: Boolean, positionMs: Long): Bitmap {
+        val width = 156
+        val height = 60
+        val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFF2E88.toInt()
+        }
+        val bars = 7
+        val barWidth = 12f
+        val gap = (width - bars * barWidth) / (bars + 1)
+        val phase = positionMs / 180.0
+        for (i in 0 until bars) {
+            val level = if (playing) {
+                0.35 + 0.65 * kotlin.math.abs(
+                    kotlin.math.sin(phase + i * 1.15) *
+                        kotlin.math.cos(phase * 0.7 + i * 0.6)
+                )
+            } else {
+                0.16
+            }
+            val barHeight = (height * level).toFloat().coerceAtLeast(8f)
+            val left = gap + i * (barWidth + gap)
+            canvas.drawRoundRect(
+                RectF(left, height - barHeight, left + barWidth, height.toFloat()),
+                barWidth / 2,
+                barWidth / 2,
+                paint,
+            )
+        }
+        return output
+    }
+
     private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         REQUEST_OPEN,
@@ -271,7 +355,7 @@ internal object OrchardWidgetRenderer {
             width * 0.12f,
             height * 0.1f,
             width * 0.7f,
-            ColorUtils.setAlphaComponent(accent, 118),
+            ColorUtils.setAlphaComponent(accent, 72),
             Color.TRANSPARENT,
             Shader.TileMode.CLAMP,
         )
@@ -335,7 +419,7 @@ internal object OrchardWidgetRenderer {
     private const val REQUEST_TOGGLE = 902
     private const val REQUEST_NEXT = 903
     private const val REQUEST_RECENT = 920
-    private const val ORCHARD_MINT = 0xFF2FDF93.toInt()
-    private const val CANOPY_NIGHT = 0xFF0B0E11.toInt()
-    private const val CANOPY_SURFACE = 0xFF1D232D.toInt()
+    private const val ORCHARD_MINT = 0xFFFF2E88.toInt()
+    private const val CANOPY_NIGHT = 0x52101418
+    private const val CANOPY_SURFACE = 0x3D1D232D
 }

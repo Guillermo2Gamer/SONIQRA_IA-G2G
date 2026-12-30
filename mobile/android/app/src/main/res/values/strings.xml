@@ -5,8 +5,8 @@
   <string name="previous">Previous</string>
   <string name="next">Next</string>
   <string name="recent">Recent</string>
-  <string name="widget_now_playing">SONIQRA IA  ·  NOW PLAYING</string>
-  <string name="widget_ready">SONIQRA IA  ·  READY</string>
+  <string name="widget_now_playing">SONIQRA IA</string>
+  <string name="widget_ready">SONIQRA IA</string>
   <string name="widget_nothing_playing">Nothing playing</string>
   <string name="widget_open_orchard">Tap to open SONIQRA IA</string>
   <string name="widget_jump_back_in">Jump back in</string>

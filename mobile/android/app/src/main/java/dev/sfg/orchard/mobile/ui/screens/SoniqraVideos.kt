@@ -1,13 +1,7 @@
 package dev.sfg.orchard.mobile.ui.screens
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -1207,6 +1201,8 @@ internal object SoniqraPlayerState {
     val showEmbed = mutableStateOf(false)
     val fullscreen = mutableStateOf(false)
     val retryTick = mutableStateOf(0)
+    /** User asked for native again after the web player took over. */
+    val forceNative = mutableStateOf(false)
     /** 0 = Auto; otherwise the height the user picked. */
     val quality = mutableStateOf(0)
     /** Last failure detail, shown small on the failure screen. */
@@ -1225,6 +1221,7 @@ internal object SoniqraPlayerState {
         fullscreen.value = false
         quality.value = 0
         diagnostic.value = ""
+        forceNative.value = false
     }
 }
 
@@ -1246,8 +1243,19 @@ private fun NativeVideoPlayer(
     var failed by session.failed
     var showEmbed by session.showEmbed
     var fullscreen by session.fullscreen
-
-    LaunchedEffect(videoId) {
+    val prefs = remember {
+        context.getSharedPreferences("soniqra_video", android.content.Context.MODE_PRIVATE)
+    }
+    // Normal videos: once native sources have failed end to end on
+    // this network, go straight to the web player instead of spending
+    // ~19 s re-proving it on every video. Shorts stay native.
+    val webDirect = !loop && !session.forceNative.value &&
+        prefs.getBoolean("native_broken", false)
+    LaunchedEffect(videoId, webDirect) {
+        if (webDirect) {
+            showEmbed = true
+            return@LaunchedEffect
+        }
         if (candidates != null) return@LaunchedEffect
         if (resolver == null) {
             session.diagnostic.value = "sin resolver"
@@ -1260,6 +1268,7 @@ private fun NativeVideoPlayer(
             // No native source at all: the YouTube web player takes
             // over by itself, no button press needed.
             session.diagnostic.value = "sin fuentes nativas"
+            if (!loop) prefs.edit().putBoolean("native_broken", true).apply()
             showEmbed = true
         }
     }
@@ -1297,12 +1306,20 @@ private fun NativeVideoPlayer(
     val streams = candidates?.getOrNull(attempt)
     DisposableEffect(player, streams) {
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == androidx.media3.common.Player.STATE_READY && !loop) {
+                    prefs.edit().putBoolean("native_broken", false).apply()
+                }
+            }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 val list = candidates ?: return
                 if (list.getOrNull(attempt) !== streams) return
                 session.diagnostic.value =
                     "${streams?.source.orEmpty()} ${error.errorCodeName}"
-                if (attempt < list.lastIndex) attempt++ else showEmbed = true
+                if (attempt < minOf(list.lastIndex, if (loop) list.lastIndex else 2)) attempt++ else {
+                    if (!loop) prefs.edit().putBoolean("native_broken", true).apply()
+                    showEmbed = true
+                }
             }
         }
         player.addListener(listener)
@@ -1328,14 +1345,17 @@ private fun NativeVideoPlayer(
         player.playWhenReady = true
         // Watchdog: a source stuck buffering at 00:00 on mobile data is
         // a dead source, move to the next candidate instead of hanging.
-        kotlinx.coroutines.delay(6_000)
+        kotlinx.coroutines.delay(if (loop) 6_000 else 4_000)
         val list = candidates ?: return@LaunchedEffect
         if (list.getOrNull(attempt) === current &&
             player.currentPosition < 500 &&
             player.playbackState != androidx.media3.common.Player.STATE_READY
         ) {
-            session.diagnostic.value = "${current.source} sin cargar en 6 s"
-            if (attempt < list.lastIndex) attempt++ else showEmbed = true
+            session.diagnostic.value = "${current.source} sin cargar"
+            if (attempt < minOf(list.lastIndex, if (loop) list.lastIndex else 2)) attempt++ else {
+                    if (!loop) prefs.edit().putBoolean("native_broken", true).apply()
+                    showEmbed = true
+                }
         }
     }
 
@@ -1392,38 +1412,33 @@ private fun NativeVideoPlayer(
         when {
             showEmbed -> Box(Modifier.fillMaxSize()) {
                 YouTubeWebPlayer(videoId, Modifier.fillMaxSize(), shorts = loop)
-                Row(
-                    Modifier.align(Alignment.TopStart).padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                // Discreet native retry, no text or diagnostic over video.
+                if (!loop) {
                     Box(
-                        Modifier.clip(RoundedCornerShape(999.dp))
-                            .background(Color.Black.copy(alpha = 0.55f))
-                            .soniqraFocus(RoundedCornerShape(999.dp))
+                        Modifier.align(Alignment.TopEnd).padding(8.dp)
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.35f))
+                            .soniqraFocus(CircleShape)
                             .clickable {
+                                session.forceNative.value = true
                                 showEmbed = false
                                 failed = false
                                 attempt = 0
+                                candidates = null
                                 session.sourceKey = null
                                 session.savedPositionMs = 0
                                 session.retryTick.value++
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            tr("Reintentar nativo", "Retry native"),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    if (session.diagnostic.value.isNotBlank()) {
-                        Text(
-                            session.diagnostic.value,
-                            color = Color.White.copy(alpha = 0.75f),
-                            fontSize = 11.sp,
-                            maxLines = 1,
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = tr(
+                                "Reintentar reproductor nativo", "Retry native player",
+                            ),
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -1686,115 +1701,3 @@ private fun mergedVideoSource(
 }
 
 private const val CHUNK_BYTES = 8L * 1024 * 1024
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun YouTubeWebPlayer(
-    videoId: String,
-    modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-    shorts: Boolean = false,
-) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var customView by remember { mutableStateOf<android.view.View?>(null) }
-    var customCallback by remember {
-        mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null)
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            customCallback?.onCustomViewHidden()
-            webView?.let {
-                it.loadUrl("about:blank")
-                it.destroy()
-            }
-            webView = null
-        }
-    }
-    if (customView != null) {
-        // Real fullscreen from the web player: its own surface in a
-        // full-screen dialog, back/exit returns to the same page.
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { customCallback?.onCustomViewHidden() },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { customView!! },
-                )
-            }
-        }
-    }
-    Box(
-        modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black),
-    ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.loadWithOverviewMode = true
-                    settings.useWideViewPort = true
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    // Plain Chrome mobile agent: the default WebView
-                    // agent carries "; wv" and YouTube serves it a
-                    // degraded player.
-                    settings.userAgentString = CHROME_MOBILE_UA
-                    // The login WebView already stored this account's
-                    // YouTube cookies here, so the watch page opens
-                    // signed in, with its language and recommendations.
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = WebViewClient()
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onShowCustomView(
-                            view: android.view.View?,
-                            callback: CustomViewCallback?,
-                        ) {
-                            customView = view
-                            customCallback = callback
-                        }
-
-                        override fun onHideCustomView() {
-                            customView = null
-                            customCallback = null
-                        }
-                    }
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    webView = this
-                    tag = videoId
-                    loadWatchPage(videoId, shorts)
-                }
-            },
-            update = { view ->
-                if (view.tag != videoId) {
-                    view.tag = videoId
-                    view.loadWatchPage(videoId, shorts)
-                }
-            },
-        )
-    }
-}
-
-private const val CHROME_MOBILE_UA =
-    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-
-/**
- * The real mobile watch page inside SONIQRA, not the embed: embeds
- * answer many normal videos with error 152, the watch page plays them
- * with the account session and its own fullscreen control.
- */
-private fun WebView.loadWatchPage(videoId: String, shorts: Boolean) {
-    val path = if (shorts) "shorts/$videoId" else "watch?v=$videoId"
-    loadUrl(
-        "https://m.youtube.com/$path?hl=es-419&gl=MX&autoplay=1",
-        mapOf("Accept-Language" to "es-419,es;q=0.9"),
-    )
-}

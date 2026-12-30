@@ -24,7 +24,11 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import dev.sfg.orchard.mobile.OrchardGraph
 import dev.sfg.orchard.mobile.playback.MediaItemMapper
+import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +36,9 @@ import kotlinx.coroutines.sync.withLock
 /** Coalesces player events into one durable state write and one widget render pass. */
 object OrchardWidgetUpdater {
     private val renderMutex = Mutex()
+    private var tickJob: Job? = null
+    private var tickState: OrchardWidgetState? = null
+    private var tickStartedAt = 0L
 
     fun onPlayerChanged(context: Context, player: Player, forcePaused: Boolean = false) {
         val appContext = context.applicationContext
@@ -52,6 +59,29 @@ object OrchardWidgetUpdater {
             positionMs = positionMs,
             durationMs = duration,
         )
+        tickState = state
+        tickStartedAt = SystemClock.elapsedRealtime()
+        if (isPlaying) {
+            if (tickJob?.isActive != true) {
+                tickJob = graph.applicationScope.launch(Dispatchers.IO) {
+                    // Equalizer + progress tick. Light partial updates
+                    // only; stops by itself when playback pauses.
+                    while (isActive) {
+                        delay(400)
+                        val base = tickState ?: break
+                        if (!base.isPlaying) break
+                        val elapsed = SystemClock.elapsedRealtime() - tickStartedAt
+                        OrchardWidgetRenderer.updateProgress(
+                            appContext,
+                            base.copy(positionMs = base.positionMs + elapsed),
+                        )
+                    }
+                }
+            }
+        } else {
+            tickJob?.cancel()
+            tickJob = null
+        }
         graph.applicationScope.launch(Dispatchers.IO) {
             OrchardWidgetStateStore(appContext).save(state)
             renderMutex.withLock {
