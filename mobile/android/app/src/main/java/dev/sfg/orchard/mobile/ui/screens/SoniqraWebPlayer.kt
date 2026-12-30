@@ -8,17 +8,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.sfg.orchard.mobile.ui.components.rememberGamepadConnected
-import dev.sfg.orchard.mobile.ui.components.soniqraFocus
-import dev.sfg.orchard.mobile.ui.components.tr
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -277,27 +270,9 @@ internal fun YouTubeWebPlayer(
                 }
             },
         )
-        // Always-visible fullscreen, above the page control bar.
-        // Shorts keep only YouTube's own buttons: none of ours.
-        if (!shorts) Box(
-            Modifier.align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 48.dp)
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.45f))
-                .soniqraFocus(CircleShape)
-                .clickable {
-                    webView?.evaluateJavascript(FULLSCREEN_JS, null)
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Fullscreen,
-                contentDescription = tr("Pantalla completa", "Full screen"),
-                tint = Color.White,
-                modifier = Modifier.size(23.dp),
-            )
-        }
+        // No fullscreen button of ours: YouTube's own native one is
+        // already inside the player, and two of them confused Guille
+        // in 20041. Same rule as Shorts: only native buttons.
     }
 }
 
@@ -399,7 +374,12 @@ private const val FILL_AND_UNMUTE_JS = """
     css.id = 'soniqra-css';
     css.textContent =
       'html,body{margin:0!important;padding:0!important;background:#000!important;overflow-x:hidden!important}' +
-      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}';
+      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}' +
+      // The page's own title/channel block under the player: SONIQRA
+      // already shows the title once below, so this copy only
+      // duplicated it (20041). Metadata only, never the player.
+      'ytm-slim-video-metadata-renderer,ytm-video-description-header-renderer,' +
+      'ytm-slim-owner-renderer,.slim-video-information-title{display:none!important}';
     document.head.appendChild(css);
   }
   function fix(){
@@ -417,20 +397,6 @@ private const val FILL_AND_UNMUTE_JS = """
   }
   fix();
   setInterval(fix, 700);
-})();
-"""
-
-private const val FULLSCREEN_JS = """
-(function(){
-  var b = document.querySelector(
-    '.ytp-fullscreen-button, button[aria-label*="pantalla completa" i], ' +
-    'button[aria-label*="full screen" i], button[aria-label*="Fullscreen" i]');
-  if (b) { b.click(); return; }
-  var v = document.querySelector('video');
-  var p = document.querySelector('#player-container-id') ||
-          document.querySelector('.html5-video-player') || v;
-  if (p && p.requestFullscreen) p.requestFullscreen();
-  else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
 })();
 """
 
