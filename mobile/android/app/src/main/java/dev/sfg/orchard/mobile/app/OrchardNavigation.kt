@@ -165,6 +165,12 @@ internal fun OrchardNavigation(
                         downloadAudio = viewModel::downloadAudioQuality,
                         downloadVideo = viewModel::downloadVideoFile,
                         resolveVideoStream = viewModel::resolveVideoStream,
+                        videoSocial = dev.sfg.orchard.mobile.ui.screens.VideoSocialActions(
+                            load = viewModel::videoSocial,
+                            setLiked = viewModel::setVideoLiked,
+                            comments = viewModel::videoComments,
+                            postComment = viewModel::postVideoComment,
+                        ),
                         pauseMusic = viewModel::pausePlayback,
                     ),
                 )

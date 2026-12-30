@@ -66,8 +66,10 @@ class HomeActions(
     val fetchVideoSection: (suspend (String) -> List<CatalogItem>)? = null,
     val downloadAudio: ((Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     val downloadVideo: ((Track, Int) -> Unit)? = null,
-    /** Native video streams for the YouTube space player. */
-    val resolveVideoStream: (suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)? = null,
+    /** Native video stream candidates for the YouTube space player. */
+    val resolveVideoStream: (suspend (String) -> List<dev.sfg.orchard.mobile.playback.VideoStreams>)? = null,
+    /** Like/comments for YouTube videos and Shorts. */
+    val videoSocial: VideoSocialActions? = null,
     val pauseMusic: (() -> Unit)? = null,
 )
 

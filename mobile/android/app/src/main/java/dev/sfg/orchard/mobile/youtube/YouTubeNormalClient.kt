@@ -54,18 +54,33 @@ class YouTubeNormalClient(
     }
 
     /**
-     * Shorts feed of normal YouTube. FEshorts is not a valid browse id for
-     * the WEB client (the endpoint answers 400, verified live), so that
-     * first try almost always comes back empty; the reliable route is a
-     * plain "#shorts" search, whose response carries a shelf of
-     * shortsLockupViewModel
-     * entries (25 of them, verified live). Try them in that order so the
-     * Shorts section always has something playable.
+     * Shorts feed of normal YouTube, personalized first: the Shorts shelves
+     * inside the signed-in account's own home and subscriptions feeds are
+     * the recommendations YouTube already picked for this account, in its
+     * language. FEshorts is not a valid browse id for the WEB client (the
+     * endpoint answers 400, verified live). A Spanish/MX search shelf is
+     * only the last fallback, never the first source.
      */
     suspend fun shorts(): List<CatalogItem> {
-        browse("FEshorts", includeShorts = true).takeIf { it.isNotEmpty() }?.let { return it }
-        searchShorts("#shorts").takeIf { it.isNotEmpty() }?.let { return it }
-        return searchShorts("shorts")
+        val personal = (browseShorts("FEwhat_to_watch") + browseShorts("FEsubscriptions"))
+            .distinctBy { it.stableId }
+        if (personal.size >= 6) return personal.take(36)
+        val searched = searchShorts("shorts en español")
+        return (personal + searched).distinctBy { it.stableId }.take(36)
+    }
+
+    /** Only the Shorts shelf entries of one browse feed, nothing else. */
+    private suspend fun browseShorts(browseId: String): List<CatalogItem> {
+        val body = JSONObject()
+            .put("context", context())
+            .put("browseId", browseId)
+        val json = post("browse", body) ?: return emptyList()
+        val videos = mutableListOf<CatalogItem>()
+        walk(json) { obj ->
+            obj.optJSONObject("reelItemRenderer")?.let { parseReel(it)?.let(videos::add) }
+            obj.optJSONObject("shortsLockupViewModel")?.let { parseShortsLockup(it)?.let(videos::add) }
+        }
+        return videos.distinctBy { it.stableId }
     }
 
     /** Only the Shorts shelf of a search response, never plain videos. */
@@ -214,16 +229,31 @@ class YouTubeNormalClient(
         }
     }
 
-    private fun context(): JSONObject = JSONObject().put(
-        "client",
-        JSONObject()
+    internal fun context(): JSONObject {
+        val client = JSONObject()
             .put("clientName", "WEB")
             .put("clientVersion", "2.20241201.00.00")
             .put("hl", "es-419")
-            .put("gl", "MX"),
-    )
+            .put("gl", "MX")
+            .put("timeZone", "America/Mexico_City")
+            .put("utcOffsetMinutes", -360)
+        val root = JSONObject().put("client", client)
+        session()?.let { s ->
+            if (s.visitorData.isNotBlank()) client.put("visitorData", s.visitorData)
+            // The channel identity behind the cookie: without it the home
+            // feed can come back generic instead of this account's own
+            // recommendations.
+            val onBehalf = s.dataSyncId.substringBefore("||").trim()
+            if (onBehalf.isNotBlank()) {
+                root.put("user", JSONObject().put("onBehalfOfUser", onBehalf))
+            }
+        }
+        return root
+    }
 
-    private suspend fun post(endpoint: String, body: JSONObject): JSONObject? =
+    internal fun signedIn(): Boolean = !session()?.cookie.isNullOrBlank()
+
+    internal suspend fun post(endpoint: String, body: JSONObject): JSONObject? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val builder = Request.Builder()
@@ -269,7 +299,7 @@ class YouTubeNormalClient(
         MessageDigest.getInstance("SHA-1").digest(value.toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    private fun walk(node: Any?, visit: (JSONObject) -> Unit) {
+    internal fun walk(node: Any?, visit: (JSONObject) -> Unit) {
         when (node) {
             is JSONObject -> {
                 visit(node)
@@ -280,7 +310,7 @@ class YouTubeNormalClient(
         }
     }
 
-    private fun textOf(obj: JSONObject?, vararg keys: String): String {
+    internal fun textOf(obj: JSONObject?, vararg keys: String): String {
         if (obj == null) return ""
         for (key in keys) {
             val value = obj.optJSONObject(key) ?: continue

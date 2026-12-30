@@ -45,38 +45,63 @@ class DirectVideoResolver(
     private val http: OkHttpClient,
     private val session: () -> YouTubeSession?,
 ) {
-    private val cache = ConcurrentHashMap<String, VideoStreams>()
+    private val candidatesCache = ConcurrentHashMap<String, List<VideoStreams>>()
 
     @Volatile private var visitorData: String = ""
 
-    fun resolve(videoId: String, maxHeight: Int): VideoStreams? {
-        val key = "$videoId:$maxHeight"
-        cache[key]?.takeIf { it.picture.expiresAtMs > System.currentTimeMillis() + EXPIRY_MARGIN_MS }
+    fun resolve(videoId: String, maxHeight: Int): VideoStreams? =
+        candidates(videoId).firstOrNull { maxHeight <= 0 || it.height <= maxHeight }
+            ?: candidates(videoId).firstOrNull()
+
+    /**
+     * Every playable source for one video, best first, so the player can
+     * walk the list on error instead of dying on the first source: the
+     * progressive muxed file first (one file, nothing to merge, the most
+     * robust on a phone network), then adaptive picture+sound per client
+     * and height. Anonymous clients go first (the verified URLs); the
+     * signed-in pass covers age-restricted or members-only videos. Every
+     * candidate is probed with a bounded range before it is handed over.
+     */
+    fun candidates(videoId: String): List<VideoStreams> {
+        candidatesCache[videoId]
+            ?.takeIf {
+                it.isNotEmpty() &&
+                    it.first().picture.expiresAtMs > System.currentTimeMillis() + EXPIRY_MARGIN_MS
+            }
             ?.let { return it }
-        // Anonymous first: those URLs are the verified ones. The signed-in
-        // pass covers age-restricted or members-only videos.
+        val found = mutableListOf<VideoStreams>()
         for (signedIn in listOf(false, true)) {
             if (signedIn && session()?.cookie.isNullOrBlank()) break
             for (client in CLIENTS) {
-                val streams = runCatching { resolveWith(client, videoId, maxHeight, signedIn) }
+                val fromClient = runCatching { resolveAllWith(client, videoId, signedIn) }
                     .onFailure { Log.w(TAG, "${client.name} failed for $videoId", it) }
-                    .getOrNull()
-                if (streams != null) {
-                    cache[key] = streams
-                    return streams
+                    .getOrDefault(emptyList())
+                for (streams in fromClient) {
+                    if (found.none { it.picture.url == streams.picture.url }) {
+                        found += streams
+                    }
                 }
+                // Enough fallbacks; more clients only add latency.
+                if (found.size >= MAX_CANDIDATES) break
             }
+            if (found.size >= MAX_CANDIDATES) break
         }
-        return null
+        // Muxed (same file for picture and sound) first, then taller
+        // adaptive sources; the player falls through in this order.
+        val ordered = found.sortedWith(
+            compareByDescending<VideoStreams> { it.picture.url == it.sound.url }
+                .thenByDescending { it.height },
+        )
+        if (ordered.isNotEmpty()) candidatesCache[videoId] = ordered
+        return ordered
     }
 
-    private fun resolveWith(
+    private fun resolveAllWith(
         client: Client,
         videoId: String,
-        maxHeight: Int,
         signedIn: Boolean,
-    ): VideoStreams? {
-        val json = player(client, videoId, signedIn) ?: return null
+    ): List<VideoStreams> {
+        val json = player(client, videoId, signedIn) ?: return emptyList()
         json.optJSONObject("responseContext")?.optString("visitorData")
             ?.takeIf(String::isNotBlank)?.let { visitorData = it }
         val status = json.optJSONObject("playabilityStatus")
@@ -86,38 +111,43 @@ class DirectVideoResolver(
                 "${client.name} signedIn=$signedIn $videoId: " +
                     "${status?.optString("status")} ${status?.optString("reason")}",
             )
-            return null
+            return emptyList()
         }
-        val streaming = json.optJSONObject("streamingData") ?: return null
+        val streaming = json.optJSONObject("streamingData") ?: return emptyList()
         val expiresAtMs = System.currentTimeMillis() +
             streaming.optLong("expiresInSeconds", DEFAULT_LIFETIME_SECONDS) * 1000
         val adaptive = formats(streaming.optJSONArray("adaptiveFormats"))
-        val picture = pickVideo(adaptive, maxHeight)
+        val heights = adaptive.filter { it.isVideo && it.isAvc1 }
+            .map { it.quality }.distinct().sorted()
         val sound = pickAudio(adaptive)
-        val streams = when {
-            picture != null && sound != null -> VideoStreams(
-                picture = picture.toStream(client, expiresAtMs),
-                sound = sound.toStream(client, expiresAtMs),
-                height = picture.quality,
-                heights = adaptive.filter { it.isVideo && it.isAvc1 }
-                    .map { it.quality }.distinct().sorted(),
-            )
-            else -> {
-                // Muxed-only answer (itag 18 family): one file, both roles.
-                val muxed = pickVideo(formats(streaming.optJSONArray("formats")), maxHeight)
-                    ?: return null
-                val stream = muxed.toStream(client, expiresAtMs)
-                VideoStreams(stream, stream, muxed.quality, listOf(muxed.quality))
+        val options = mutableListOf<VideoStreams>()
+        // Progressive muxed file (itag 18 family): one file, both roles.
+        pickVideo(formats(streaming.optJSONArray("formats")), 0)?.let { muxed ->
+            val stream = muxed.toStream(client, expiresAtMs)
+            options += VideoStreams(stream, stream, muxed.quality, heights)
+        }
+        if (sound != null) {
+            for (height in listOf(720, 360, 1080, 480)) {
+                val picture = pickVideo(adaptive, height) ?: continue
+                if (options.any { it.picture.url == picture.url }) continue
+                options += VideoStreams(
+                    picture = picture.toStream(client, expiresAtMs),
+                    sound = sound.toStream(client, expiresAtMs),
+                    height = picture.quality,
+                    heights = heights,
+                )
             }
         }
         // A URL the CDN refuses is worse than no URL: probe both files with
         // a small bounded range and only hand over streams that answer.
-        if (!probe(streams.picture) || !probe(streams.sound)) {
+        val playable = options.filter { probe(it.picture) && probe(it.sound) }
+        if (playable.isEmpty() && options.isNotEmpty()) {
             Log.w(TAG, "${client.name} signedIn=$signedIn $videoId: stream probe refused")
-            return null
         }
-        Log.i(TAG, "${client.name} signedIn=$signedIn $videoId: ${streams.height}p direct")
-        return streams
+        playable.forEach {
+            Log.i(TAG, "${client.name} signedIn=$signedIn $videoId: ${it.height}p direct")
+        }
+        return playable
     }
 
     private fun player(client: Client, videoId: String, signedIn: Boolean): JSONObject? {
@@ -239,6 +269,8 @@ class DirectVideoResolver(
         bitrateKbps = bitrate / 1000,
         userAgent = client.userAgent,
         contentLength = contentLength,
+        origin = ORIGIN,
+        referer = "$ORIGIN/",
     )
 
     private fun sapisid(cookie: String): String? {
@@ -267,6 +299,7 @@ class DirectVideoResolver(
         const val WEB_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
         const val DEFAULT_LIFETIME_SECONDS = 6 * 60 * 60L
         const val EXPIRY_MARGIN_MS = 2 * 60 * 1000L
+        const val MAX_CANDIDATES = 6
 
         fun client(
             name: String,

@@ -127,6 +127,10 @@ class OrchardGraph(context: Context) {
     val directVideo by lazy {
         dev.sfg.orchard.mobile.playback.DirectVideoResolver(http) { auth.session() }
     }
+    /** Like/comments for normal YouTube videos and Shorts. */
+    val youtubeSocial by lazy {
+        dev.sfg.orchard.mobile.youtube.YouTubeVideoSocial(youtubeNormal)
+    }
     val catalog = CatalogRepository(youtube, auth)
     internal val appleMusic = dev.sfg.orchard.mobile.applemusic.AppleMusicCatalog(context, http, providerAsset)
     internal val catalogRouter = dev.sfg.orchard.mobile.catalog.CatalogRouter(catalog, appleMusic) {

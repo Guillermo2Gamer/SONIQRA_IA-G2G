@@ -111,6 +111,7 @@ fun FoldableHomeScreen(data: HomeData) {
                 onDownloadAudio = actions.downloadAudio,
                 onDownloadVideo = actions.downloadVideo,
                 onResolveVideo = actions.resolveVideoStream,
+                onVideoSocial = actions.videoSocial,
                 onPauseMusic = actions.pauseMusic,
             )
         }
@@ -137,6 +138,7 @@ fun FoldableHomeScreen(data: HomeData) {
                         onDownloadAudio = actions.downloadAudio,
                         onDownloadVideo = actions.downloadVideo,
                         onResolveVideo = actions.resolveVideoStream,
+                onVideoSocial = actions.videoSocial,
                         onPauseMusic = actions.pauseMusic,
                     )
                 }

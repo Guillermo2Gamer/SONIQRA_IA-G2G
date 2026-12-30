@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -88,7 +91,8 @@ internal fun SoniqraVideosSpace(
     onFetchSection: (suspend (String) -> List<CatalogItem>)? = null,
     onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)? = null,
     onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)? = null,
-    onResolveVideo: (suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)? = null,
+    onResolveVideo: (suspend (String) -> List<dev.sfg.orchard.mobile.playback.VideoStreams>)? = null,
+    onVideoSocial: VideoSocialActions? = null,
     onPauseMusic: (() -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
@@ -201,7 +205,10 @@ internal fun SoniqraVideosSpace(
     // (vertical) or in the sidebar (horizontal), and the mini player is
     // hidden by the chrome while this tab is active.
     if (videoTab == 2 && openChannel == null) {
-        CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
+        CompositionLocalProvider(
+            LocalVideoResolver provides onResolveVideo,
+            LocalVideoSocial provides onVideoSocial,
+        ) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 ShortsFeed(
                     shorts = shorts,
@@ -223,7 +230,10 @@ internal fun SoniqraVideosSpace(
         return
     }
 
-    CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
+    CompositionLocalProvider(
+        LocalVideoResolver provides onResolveVideo,
+        LocalVideoSocial provides onVideoSocial,
+    ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         if (openChannel != null) {
             // Channel view header: back, avatar and name. Search/feed state
@@ -480,7 +490,7 @@ private fun DownloadChoices(
 }
 
 private val LocalVideoResolver =
-    compositionLocalOf<(suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)?> { null }
+    compositionLocalOf<(suspend (String) -> List<dev.sfg.orchard.mobile.playback.VideoStreams>)?> { null }
 
 private fun videoEmbedId(item: CatalogItem.Song): String =
     item.track.musicVideoId.ifBlank { item.track.id }
@@ -498,6 +508,8 @@ private fun ShortsFeed(
     loading: Boolean,
     onDownload: (CatalogItem.Song) -> Unit,
 ) {
+    var commentsFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
+    Box(Modifier.fillMaxSize()) {
     when {
         loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -604,6 +616,30 @@ private fun ShortsFeed(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            ShortsLikeButton(videoEmbedId(item))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    Modifier.size(52.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.45f))
+                                        .soniqraFocus(CircleShape)
+                                        .clickable { commentsFor = item },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ChatBubbleOutline,
+                                        contentDescription = tr("Comentarios", "Comments"),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                                Text(
+                                    tr("Comentarios", "Comments"),
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                             Box(
                                 Modifier.size(52.dp)
                                     .clip(CircleShape)
@@ -630,6 +666,15 @@ private fun ShortsFeed(
                 }
             }
         }
+    }
+    commentsFor?.let { target ->
+        Box(
+            Modifier.align(Alignment.BottomCenter)
+                .padding(horizontal = 12.dp, vertical = 86.dp),
+        ) {
+            CommentsPanel(videoEmbedId(target)) { commentsFor = null }
+        }
+    }
     }
 }
 
@@ -849,6 +894,7 @@ private fun InlineVideoPlayer(item: CatalogItem.Song) {
             fontSize = 13.sp,
             modifier = Modifier.padding(bottom = 4.dp),
         )
+        VideoSocialBar(videoEmbedId(item))
     }
 }
 
@@ -1085,28 +1131,22 @@ private fun NativeVideoPlayer(
 ) {
     val resolver = LocalVideoResolver.current
     val context = LocalContext.current
-    val heights = remember { listOf(720, 360, 1080) }
-    var attempt by remember(videoId) { mutableStateOf(0) }
-    var streams by remember(videoId) {
-        mutableStateOf<dev.sfg.orchard.mobile.playback.VideoStreams?>(null)
+    var candidates by remember(videoId) {
+        mutableStateOf<List<dev.sfg.orchard.mobile.playback.VideoStreams>?>(null)
     }
+    var attempt by remember(videoId) { mutableStateOf(0) }
     var failed by remember(videoId) { mutableStateOf(false) }
     var showEmbed by remember(videoId) { mutableStateOf(false) }
+    var fullscreen by remember(videoId) { mutableStateOf(false) }
 
-    LaunchedEffect(videoId, attempt) {
+    LaunchedEffect(videoId) {
         if (resolver == null) {
             failed = true
             return@LaunchedEffect
         }
-        streams = null
-        val resolved = runCatching { resolver(videoId, heights[attempt]) }.getOrNull()
-        if (resolved != null && resolved.picture.url.isNotBlank()) {
-            streams = resolved
-        } else if (attempt < heights.lastIndex) {
-            attempt++
-        } else {
-            failed = true
-        }
+        val resolved = runCatching { resolver(videoId) }.getOrDefault(emptyList())
+        candidates = resolved
+        if (resolved.isEmpty()) failed = true
     }
 
     val player = remember(videoId) {
@@ -1121,11 +1161,17 @@ private fun NativeVideoPlayer(
     DisposableEffect(player) {
         onDispose { player.release() }
     }
-    // A playback error moves to the next source instead of dying on screen.
-    DisposableEffect(player, attempt) {
+    // Walk every candidate (muxed first, then adaptive per client/height)
+    // before showing an error. Errors from a source already replaced are
+    // ignored by identity, so one bad source cannot cascade through the
+    // whole list in a single frame.
+    val streams = candidates?.getOrNull(attempt)
+    DisposableEffect(player, streams) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (attempt < heights.lastIndex) attempt++ else failed = true
+                val list = candidates ?: return
+                if (list.getOrNull(attempt) !== streams) return
+                if (attempt < list.lastIndex) attempt++ else failed = true
             }
         }
         player.addListener(listener)
@@ -1133,9 +1179,67 @@ private fun NativeVideoPlayer(
     }
     LaunchedEffect(streams) {
         val current = streams ?: return@LaunchedEffect
+        player.stop()
+        player.clearMediaItems()
         player.setMediaSource(mergedVideoSource(context, current))
         player.prepare()
         player.playWhenReady = true
+        // Watchdog: a source stuck buffering at 00:00 on mobile data is
+        // a dead source, move to the next candidate instead of hanging.
+        kotlinx.coroutines.delay(14_000)
+        val list = candidates ?: return@LaunchedEffect
+        if (list.getOrNull(attempt) === current &&
+            player.currentPosition < 500 &&
+            player.playbackState != androidx.media3.common.Player.STATE_READY
+        ) {
+            if (attempt < list.lastIndex) attempt++ else failed = true
+        }
+    }
+
+    FullscreenVideoEffect(fullscreen && showControls) { fullscreen = false }
+    if (fullscreen && showControls && streams != null && !failed && !showEmbed) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { fullscreen = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        androidx.media3.ui.PlayerView(ctx).apply {
+                            this.player = player
+                            useController = true
+                            resizeMode =
+                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                        }
+                    },
+                    update = { view -> view.player = player },
+                )
+                Box(
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(18.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .soniqraFocus(CircleShape)
+                        .clickable { fullscreen = false },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.FullscreenExit,
+                        contentDescription = tr(
+                            "Salir de pantalla completa", "Exit full screen",
+                        ),
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        }
     }
 
     Box(
@@ -1195,18 +1299,46 @@ private fun NativeVideoPlayer(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            else -> AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    androidx.media3.ui.PlayerView(ctx).apply {
-                        this.player = player
-                        useController = showControls
-                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        setBackgroundColor(android.graphics.Color.BLACK)
+            else -> {
+                // Keyed by fullscreen so the inline view reattaches the
+                // player when the fullscreen dialog closes, back in place.
+                androidx.compose.runtime.key(fullscreen) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            androidx.media3.ui.PlayerView(ctx).apply {
+                                this.player = player
+                                useController = showControls
+                                resizeMode =
+                                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                setBackgroundColor(android.graphics.Color.BLACK)
+                            }
+                        },
+                        update = { view -> view.player = player },
+                    )
+                }
+                if (showControls) {
+                    Box(
+                        Modifier.align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .soniqraFocus(CircleShape)
+                            .clickable { fullscreen = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Fullscreen,
+                            contentDescription = tr(
+                                "Pantalla completa", "Full screen",
+                            ),
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
-                },
-                update = { view -> view.player = player },
-            )
+                }
+            }
         }
     }
 }
@@ -1224,7 +1356,10 @@ private fun mergedVideoSource(
                     context,
                     androidx.media3.datasource.DefaultHttpDataSource.Factory()
                         .setDefaultRequestProperties(stream.requestHeaders)
-                        .setUserAgent(stream.userAgent),
+                        .setUserAgent(stream.userAgent)
+                        .setAllowCrossProtocolRedirects(true)
+                        .setConnectTimeoutMs(15_000)
+                        .setReadTimeoutMs(20_000),
                 ),
             ) { spec ->
                 // Bounded chunks: verified live, googlevideo answers an

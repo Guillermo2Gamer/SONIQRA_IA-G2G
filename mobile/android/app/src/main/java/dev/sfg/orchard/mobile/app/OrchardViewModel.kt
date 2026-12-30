@@ -384,12 +384,33 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
      */
     suspend fun resolveVideoStream(
         videoId: String,
-        maxHeight: Int,
-    ): dev.sfg.orchard.mobile.playback.VideoStreams? =
+    ): List<dev.sfg.orchard.mobile.playback.VideoStreams> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { graph.directVideo.resolve(videoId, maxHeight) }.getOrNull()
-                ?: runCatching { graph.streams.resolveVideo(videoId, maxHeight) }.getOrNull()
+            val direct = runCatching { graph.directVideo.candidates(videoId) }
+                .getOrDefault(emptyList())
+            if (direct.isNotEmpty()) {
+                direct
+            } else {
+                // Music resolver only when direct clients gave nothing.
+                listOfNotNull(
+                    runCatching { graph.streams.resolveVideo(videoId, 720) }.getOrNull(),
+                )
+            }
         }
+
+    /** Like state/counts, comments and posting for one video or Short. */
+    suspend fun videoSocial(videoId: String) =
+        runCatching { graph.youtubeSocial.social(videoId) }
+            .getOrDefault(dev.sfg.orchard.mobile.youtube.VideoSocial())
+
+    suspend fun setVideoLiked(videoId: String, liked: Boolean): Boolean =
+        runCatching { graph.youtubeSocial.setLiked(videoId, liked) }.getOrDefault(false)
+
+    suspend fun videoComments(videoId: String) =
+        runCatching { graph.youtubeSocial.comments(videoId) }.getOrDefault(emptyList())
+
+    suspend fun postVideoComment(videoId: String, text: String): Boolean =
+        runCatching { graph.youtubeSocial.postComment(videoId, text) }.getOrDefault(false)
 
     /** Pauses the music so a video's own sound never overlaps it. */
     fun pausePlayback() =
