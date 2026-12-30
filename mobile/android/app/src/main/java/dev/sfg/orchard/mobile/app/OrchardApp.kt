@@ -315,9 +315,11 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                             selectTopLevel(tabs[(index + step + tabs.size) % tabs.size])
                             true
                         }
-                        Key.ButtonY -> { searchOpen = true; true }
-                        Key.ButtonX -> { viewModel.togglePlayback(); true }
-                        Key.ButtonB -> when {
+                        // In Shorts, X/Y/B belong to the Short (comments,
+                        // channel, back); the Shorts layer handles them.
+                        Key.ButtonY -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else { searchOpen = true; true }
+                        Key.ButtonX -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else { viewModel.togglePlayback(); true }
+                        Key.ButtonB -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else when {
                             searchOpen -> { searchOpen = false; true }
                             playerOpen -> { playerOpen = false; true }
                             devicesOpen -> { devicesOpen = false; true }

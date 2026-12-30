@@ -7,7 +7,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,18 +21,32 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.sfg.orchard.mobile.ui.components.rememberGamepadConnected
 import dev.sfg.orchard.mobile.ui.components.soniqraFocus
 import dev.sfg.orchard.mobile.ui.components.tr
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The real mobile watch page inside SONIQRA, not the embed: embeds
@@ -49,7 +65,62 @@ internal fun YouTubeWebPlayer(
     videoId: String,
     modifier: Modifier = Modifier.fillMaxSize(),
     shorts: Boolean = false,
+    onShortsBack: (() -> Unit)? = null,
 ) {
+    // Shorts gamepad: D-pad/stick up-down changes Short, A pauses,
+    // double A likes (YouTube's own button), X comments, Y channel,
+    // Select share, B back. Left/right are never consumed, so focus
+    // can always leave to SONIQRA navigation: no trap.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var pendingA by remember { mutableStateOf<Job?>(null) }
+    var shortsFocused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val gamepadConnected = rememberGamepadConnected()
+    val accent = LocalAccent.current
+    fun js(script: String) { SoniqraShortsGamepad.webView?.evaluateJavascript(script, null) }
+    fun shortsKey(key: Key): Boolean {
+        if (!shorts) return false
+        return when (key) {
+            Key.DirectionDown -> { js(SHORTS_STEP_JS.replace("%DIR%", "1")); true }
+            Key.DirectionUp -> { js(SHORTS_STEP_JS.replace("%DIR%", "-1")); true }
+            Key.ButtonA, Key.DirectionCenter, Key.Enter -> {
+                val pending = pendingA
+                if (pending != null && pending.isActive) {
+                    // Second A inside the window: like, no pause toggle.
+                    pending.cancel(); pendingA = null
+                    js(SHORTS_CLICK_JS.replace("%WHAT%", "like"))
+                } else {
+                    pendingA = scope.launch {
+                        delay(300)
+                        pendingA = null
+                        js(SHORTS_TOGGLE_JS)
+                    }
+                }
+                true
+            }
+            Key.ButtonX -> { js(SHORTS_CLICK_JS.replace("%WHAT%", "comment")); true }
+            Key.ButtonY -> { js(SHORTS_CLICK_JS.replace("%WHAT%", "channel")); true }
+            Key.ButtonSelect -> { js(SHORTS_CLICK_JS.replace("%WHAT%", "share")); true }
+            Key.ButtonB, Key.Back -> { onShortsBack?.invoke(); true }
+            else -> false
+        }
+    }
+    if (shorts) {
+        LaunchedEffect(gamepadConnected) {
+            if (gamepadConnected) runCatching { focusRequester.requestFocus() }
+        }
+        DisposableEffect(Unit) {
+            var lastStep = 0L
+            SoniqraShortsGamepad.handler = { dir ->
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastStep > 450) {
+                    lastStep = now
+                    js(SHORTS_STEP_JS.replace("%DIR%", dir.toString()))
+                }
+            }
+            onDispose { SoniqraShortsGamepad.handler = null }
+        }
+    }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var customView by remember { mutableStateOf<android.view.View?>(null) }
     var customCallback by remember {
@@ -84,7 +155,22 @@ internal fun YouTubeWebPlayer(
     Box(
         modifier
             .then(if (shorts) Modifier else Modifier.clip(RoundedCornerShape(14.dp)))
-            .background(Color.Black),
+            .background(Color.Black)
+            .then(
+                if (shorts) Modifier
+                    .onPreviewKeyEvent { event ->
+                        event.type == KeyEventType.KeyDown && shortsKey(event.key)
+                    }
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { shortsFocused = it.hasFocus }
+                    .focusable()
+                    .then(
+                        if (shortsFocused && gamepadConnected) {
+                            Modifier.border(3.dp, accent)
+                        } else Modifier,
+                    )
+                else Modifier,
+            ),
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -125,12 +211,20 @@ internal fun YouTubeWebPlayer(
                         }
                     }
                     setBackgroundColor(android.graphics.Color.BLACK)
+                    if (shorts) {
+                        // Keys belong to the Compose layer above; touch
+                        // scrolling still works without view focus.
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                        SoniqraShortsGamepad.webView = this
+                    }
                     webView = this
                     tag = videoId
                     loadWatchPage(videoId, shorts)
                 }
             },
             update = { view ->
+                if (shorts) SoniqraShortsGamepad.webView = view
                 if (view.tag != videoId) {
                     view.tag = videoId
                     view.loadWatchPage(videoId, shorts)
@@ -302,10 +396,98 @@ private const val UNMUTE_ONLY_JS = """
     document.querySelectorAll('video').forEach(function(v){
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
-      if (v.paused) { var pr = v.play(); if (pr) pr.catch(function(){}); }
+      if (v.paused && !window.__soniqraUserPaused) {
+        var pr = v.play(); if (pr) pr.catch(function(){});
+      }
     });
   }
   fix();
   setInterval(fix, 900);
+})();
+"""
+
+/**
+ * Bridge for the left stick in Shorts: generic motion never reaches
+ * Compose key handling, so MainActivity forwards it here while the
+ * Shorts layer is on screen. Handler receives +1 (next) / -1 (previous).
+ */
+internal object SoniqraShortsGamepad {
+    var handler: ((Int) -> Unit)? = null
+    var webView: WebView? = null
+    private var armed = true
+
+    fun onMotion(event: android.view.MotionEvent): Boolean {
+        val h = handler ?: return false
+        if (event.action != android.view.MotionEvent.ACTION_MOVE) return false
+        val y = event.getAxisValue(android.view.MotionEvent.AXIS_Y)
+        val hat = event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y)
+        val value = if (kotlin.math.abs(hat) > kotlin.math.abs(y)) hat else y
+        if (kotlin.math.abs(value) < 0.35f) { armed = true; return false }
+        if (!armed) return true
+        armed = false
+        h(if (value > 0) 1 else -1)
+        return true
+    }
+}
+
+// Next/previous Short: scroll YouTube's own feed container by one
+// screen; fall back to arrow keys the page understands.
+private const val SHORTS_STEP_JS = """
+(function(){
+  var dir = %DIR%;
+  window.__soniqraUserPaused = false;
+  var v = document.querySelector('video');
+  var el = v;
+  while (el && el !== document.body) {
+    if (el.scrollHeight > el.clientHeight + 40 &&
+        getComputedStyle(el).overflowY !== 'visible') break;
+    el = el.parentElement;
+  }
+  if (el && el !== document.body) {
+    el.scrollBy({top: dir * el.clientHeight, behavior: 'smooth'});
+  } else {
+    window.scrollBy({top: dir * window.innerHeight, behavior: 'smooth'});
+    document.dispatchEvent(new KeyboardEvent('keydown',
+      {key: dir > 0 ? 'ArrowDown' : 'ArrowUp', bubbles: true}));
+  }
+})();
+"""
+
+private const val SHORTS_TOGGLE_JS = """
+(function(){
+  var v = document.querySelector('video');
+  if (!v) return;
+  if (v.paused) {
+    window.__soniqraUserPaused = false;
+    var pr = v.play(); if (pr) pr.catch(function(){});
+  } else {
+    window.__soniqraUserPaused = true;
+    v.pause();
+  }
+})();
+"""
+
+// Click YouTube's own native buttons: like / comment / share / channel.
+private const val SHORTS_CLICK_JS = """
+(function(){
+  var what = '%WHAT%';
+  var sels = {
+    like: ['button[aria-label*="Me gusta" i]:not([aria-label*="No me" i])',
+           'button[aria-label*="Like" i]:not([aria-label*="Dislike" i])',
+           'like-button-view-model button', 'ytm-like-button-renderer button'],
+    comment: ['button[aria-label*="Comentario" i]',
+              'button[aria-label*="Comment" i]'],
+    share: ['button[aria-label*="Compartir" i]',
+            'button[aria-label*="Share" i]'],
+    channel: ['a[href*="/@"]', 'a[href*="/channel/"]']
+  }[what] || [];
+  for (var i = 0; i < sels.length; i++) {
+    var els = document.querySelectorAll(sels[i]);
+    for (var j = 0; j < els.length; j++) {
+      var r = els[j].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 &&
+          r.top < window.innerHeight) { els[j].click(); return; }
+    }
+  }
 })();
 """

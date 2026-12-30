@@ -68,7 +68,7 @@ fun hasGamepad(): Boolean = InputDevice.getDeviceIds().any { id ->
  * gamepad is connected so touch use stays clean.
  */
 @Composable
-fun GamepadHintBar(modifier: Modifier = Modifier) {
+fun GamepadHintBar(modifier: Modifier = Modifier, shorts: Boolean = false) {
     val connected = rememberGamepadConnected()
     AnimatedVisibility(
         visible = connected,
@@ -86,12 +86,22 @@ fun GamepadHintBar(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Hint("✚", "Moverse", accent)
-            Hint("A", "Seleccionar", accent)
-            Hint("B", "Atrás", accent)
-            Hint("X", "Play/Pausa", accent)
-            Hint("Y", "Buscar", accent)
-            Hint("LB/RB", "Pestañas", accent)
+            if (shorts) {
+                Hint("✚/stick", "Short", accent)
+                Hint("A", "Pausa", accent)
+                Hint("AA", "Me gusta", accent)
+                Hint("X", "Comentarios", accent)
+                Hint("Y", "Canal", accent)
+                Hint("Select", "Compartir", accent)
+                Hint("B", "Atrás", accent)
+            } else {
+                Hint("✚", "Moverse", accent)
+                Hint("A", "Seleccionar", accent)
+                Hint("B", "Atrás", accent)
+                Hint("X", "Play/Pausa", accent)
+                Hint("Y", "Buscar", accent)
+                Hint("LB/RB", "Pestañas", accent)
+            }
         }
     }
 }

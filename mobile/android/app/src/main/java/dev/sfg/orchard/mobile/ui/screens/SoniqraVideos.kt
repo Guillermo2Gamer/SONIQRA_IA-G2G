@@ -592,6 +592,14 @@ private fun ShortsFeed(
                     videoEmbedId(seed),
                     Modifier.fillMaxSize().padding(bottom = reserveBottom),
                     shorts = true,
+                    onShortsBack = { SoniqraYouTubeTabState.current = 0 },
+                )
+                // Controller labels only, and only while a gamepad is
+                // connected; touch use keeps YouTube's buttons alone.
+                dev.sfg.orchard.mobile.ui.components.GamepadHintBar(
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = reserveBottom + 8.dp),
+                    shorts = true,
                 )
             }
         }

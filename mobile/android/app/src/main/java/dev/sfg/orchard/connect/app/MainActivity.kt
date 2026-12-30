@@ -72,6 +72,13 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        // Left stick / hat in Shorts: previous/next Short. The handler is
+        // only registered while the Shorts layer is on screen.
+        if (dev.sfg.orchard.mobile.ui.screens.SoniqraShortsGamepad.onMotion(event)) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemStatusBar()
