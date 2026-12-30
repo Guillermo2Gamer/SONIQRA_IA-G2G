@@ -75,6 +75,48 @@ import dev.sfg.orchard.mobile.ui.theme.CanopyColors
 import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
 /**
+ * YouTube-space state that must survive rotation and fullscreen.
+ *
+ * Rotating crosses the wide-layout threshold, so portrait Home and the
+ * landscape/foldable Home are different compositions: every `remember`
+ * inside either one is disposed and the page used to reload from zero
+ * (feed refetched, scroll lost, player released). Fullscreen forces
+ * landscape, so it hit the same wall. Like the tab state the navigation
+ * already shares, this state lives outside both compositions; neither
+ * orientation owns it, so neither can reset it.
+ */
+internal object SoniqraVideoState {
+    val feed = mutableStateOf(VideoFeed())
+    val feedLoading = mutableStateOf(false)
+    val feedLoaded = mutableStateOf(false)
+    /** One list state for both orientations, so scroll survives the switch. */
+    val homeListState = androidx.compose.foundation.lazy.LazyListState()
+    val relevantRowState = androidx.compose.foundation.ScrollState(0)
+    val shortsPage = mutableStateOf(0)
+
+    val query = mutableStateOf("")
+    val searching = mutableStateOf(false)
+    val channels = mutableStateOf<List<CatalogItem>>(emptyList())
+    val searched = mutableStateOf<List<CatalogItem>?>(null)
+    val shorts = mutableStateOf<List<CatalogItem.Song>>(emptyList())
+    val shortsLoading = mutableStateOf(false)
+    val shortsLoaded = mutableStateOf(false)
+    val account = mutableStateOf<VideoAccount?>(null)
+    val accountLoaded = mutableStateOf(false)
+    val historyVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
+    val likedVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
+    val watchLaterVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
+    val libraryLoading = mutableStateOf(false)
+    val openChannel = mutableStateOf<CatalogItem.Performer?>(null)
+    val channelVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
+    val channelLoading = mutableStateOf(false)
+    val playingId = mutableStateOf<String?>(null)
+    val playingFromRelevant = mutableStateOf(false)
+    val downloadFor = mutableStateOf<CatalogItem.Song?>(null)
+    val lastTab = mutableStateOf(-1)
+}
+
+/**
  * YouTube space, separate from YouTube Music. The single "YouTube" title and
  * the single "Música" button live in the Home header; this space only shows
  * subscriptions, normal-YouTube suggestions, search and the embedded player.
@@ -95,10 +137,10 @@ internal fun SoniqraVideosSpace(
     onVideoSocial: VideoSocialActions? = null,
     onPauseMusic: (() -> Unit)? = null,
 ) {
-    var query by remember { mutableStateOf("") }
-    var searching by remember { mutableStateOf(false) }
-    var channels by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
-    var searched by remember { mutableStateOf<List<CatalogItem>?>(null) }
+    var query by SoniqraVideoState.query
+    var searching by SoniqraVideoState.searching
+    var channels by SoniqraVideoState.channels
+    var searched by SoniqraVideoState.searched
     val scope = rememberCoroutineScope()
     fun runSearch(q: String) {
         val search = onSearch ?: return
@@ -120,23 +162,28 @@ internal fun SoniqraVideosSpace(
     // There is no second tab row inside the space.
     val videoTab = SoniqraYouTubeTabState.current
     // Switching section from the navigation clears any active search so the
-    // chosen section is what shows.
+    // chosen section is what shows. Only a real switch clears it: rotating
+    // recomposes this space in the other orientation with the same tab,
+    // and that must not wipe the search, feed or scroll.
     LaunchedEffect(videoTab) {
-        searched = null
-        channels = emptyList()
-        query = ""
+        if (SoniqraVideoState.lastTab.value != videoTab) {
+            SoniqraVideoState.lastTab.value = videoTab
+            searched = null
+            channels = emptyList()
+            query = ""
+        }
     }
     // Shorts (2), Crear (3) and Cuenta/Historial/Biblioteca (4) load lazily
     // the first time their tab is opened.
-    var shorts by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
-    var shortsLoading by remember { mutableStateOf(false) }
-    var shortsLoaded by remember { mutableStateOf(false) }
-    var account by remember { mutableStateOf<VideoAccount?>(null) }
-    var accountLoaded by remember { mutableStateOf(false) }
-    var historyVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
-    var likedVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
-    var watchLaterVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
-    var libraryLoading by remember { mutableStateOf(false) }
+    var shorts by SoniqraVideoState.shorts
+    var shortsLoading by SoniqraVideoState.shortsLoading
+    var shortsLoaded by SoniqraVideoState.shortsLoaded
+    var account by SoniqraVideoState.account
+    var accountLoaded by SoniqraVideoState.accountLoaded
+    var historyVideos by SoniqraVideoState.historyVideos
+    var likedVideos by SoniqraVideoState.likedVideos
+    var watchLaterVideos by SoniqraVideoState.watchLaterVideos
+    var libraryLoading by SoniqraVideoState.libraryLoading
     LaunchedEffect(videoTab) {
         if (videoTab == 2) onPauseMusic?.invoke()
         if (videoTab == 2 && !shortsLoaded && onFetchSection != null) {
@@ -165,9 +212,9 @@ internal fun SoniqraVideosSpace(
     }
     // Open channel: tapping a channel enters it for real (by channelId),
     // it no longer just searches the channel's name again.
-    var openChannel by remember { mutableStateOf<CatalogItem.Performer?>(null) }
-    var channelVideos by remember { mutableStateOf<List<CatalogItem.Song>>(emptyList()) }
-    var channelLoading by remember { mutableStateOf(false) }
+    var openChannel by SoniqraVideoState.openChannel
+    var channelVideos by SoniqraVideoState.channelVideos
+    var channelLoading by SoniqraVideoState.channelLoading
     fun enterChannel(channel: CatalogItem.Performer) {
         val fetch = onOpenChannel ?: return
         openChannel = channel
@@ -189,16 +236,16 @@ internal fun SoniqraVideosSpace(
         channelLoading = false
     }
     BackHandler(enabled = openChannel != null) { leaveChannel() }
-    var playingId by remember { mutableStateOf<String?>(null) }
+    var playingId by SoniqraVideoState.playingId
     // The same video can sit in both subscription sections; remember which
     // one was tapped so the player opens there and only there.
-    var playingFromRelevant by remember { mutableStateOf(false) }
+    var playingFromRelevant by SoniqraVideoState.playingFromRelevant
     fun play(item: CatalogItem.Song, fromRelevant: Boolean = false) {
         onPauseMusic?.invoke()
         playingId = videoEmbedId(item)
         playingFromRelevant = fromRelevant
     }
-    var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
+    var downloadFor by SoniqraVideoState.downloadFor
 
     // Shorts is immersive like YouTube: no header, no search row, no page
     // padding. The feed fills the useful area; navigation stays below it
@@ -533,7 +580,14 @@ private fun ShortsFeed(
             )
         }
         else -> {
-            val pagerState = androidx.compose.foundation.pager.rememberPagerState { shorts.size }
+            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+                initialPage = SoniqraVideoState.shortsPage.value
+                    .coerceIn(0, (shorts.size - 1).coerceAtLeast(0)),
+            ) { shorts.size }
+            LaunchedEffect(pagerState) {
+                androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
+                    .collect { SoniqraVideoState.shortsPage.value = it }
+            }
             androidx.compose.foundation.pager.VerticalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize().background(Color.Black),
@@ -933,7 +987,7 @@ private fun SubscriptionsSections(
                 Spacer(Modifier.height(12.dp))
             }
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+                Modifier.horizontalScroll(SoniqraVideoState.relevantRowState),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 relevant.forEach { item ->
@@ -1121,6 +1175,43 @@ private fun VideoCard(
  * in order (720p, 360p, 1080p); if none works the user gets a clear
  * message, never YouTube's error page.
  */
+/**
+ * The one native player, held outside the composition for the same
+ * reason as [SoniqraVideoState]: rotating or entering fullscreen swaps
+ * portrait/landscape compositions, and a player remembered inside
+ * either one was released and rebuilt from 00:00. This session keeps
+ * the player, its candidates, attempt, fullscreen flag and position;
+ * leaving a composition only pauses, coming back resumes in place.
+ * A different video replaces the session.
+ */
+internal object SoniqraPlayerState {
+    var player: androidx.media3.exoplayer.ExoPlayer? = null
+    var videoId: String? = null
+    var sourceKey: String? = null
+    var savedPositionMs: Long = 0
+    var wasPlaying: Boolean = true
+    val candidates =
+        mutableStateOf<List<dev.sfg.orchard.mobile.playback.VideoStreams>?>(null)
+    val attempt = mutableStateOf(0)
+    val failed = mutableStateOf(false)
+    val showEmbed = mutableStateOf(false)
+    val fullscreen = mutableStateOf(false)
+    val retryTick = mutableStateOf(0)
+
+    fun resetFor(id: String) {
+        if (videoId == id) return
+        videoId = id
+        sourceKey = null
+        savedPositionMs = 0
+        wasPlaying = true
+        candidates.value = null
+        attempt.value = 0
+        failed.value = false
+        showEmbed.value = false
+        fullscreen.value = false
+    }
+}
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun NativeVideoPlayer(
@@ -1131,15 +1222,16 @@ private fun NativeVideoPlayer(
 ) {
     val resolver = LocalVideoResolver.current
     val context = LocalContext.current
-    var candidates by remember(videoId) {
-        mutableStateOf<List<dev.sfg.orchard.mobile.playback.VideoStreams>?>(null)
-    }
-    var attempt by remember(videoId) { mutableStateOf(0) }
-    var failed by remember(videoId) { mutableStateOf(false) }
-    var showEmbed by remember(videoId) { mutableStateOf(false) }
-    var fullscreen by remember(videoId) { mutableStateOf(false) }
+    val session = SoniqraPlayerState
+    session.resetFor(videoId)
+    var candidates by session.candidates
+    var attempt by session.attempt
+    var failed by session.failed
+    var showEmbed by session.showEmbed
+    var fullscreen by session.fullscreen
 
     LaunchedEffect(videoId) {
+        if (candidates != null) return@LaunchedEffect
         if (resolver == null) {
             failed = true
             return@LaunchedEffect
@@ -1150,7 +1242,14 @@ private fun NativeVideoPlayer(
     }
 
     val player = remember(videoId) {
-        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+        val existing = session.player
+        if (existing != null) {
+            existing
+        } else {
+            androidx.media3.exoplayer.ExoPlayer.Builder(
+                context.applicationContext,
+            ).build().also { session.player = it }
+        }.apply {
             repeatMode = if (loop) {
                 androidx.media3.common.Player.REPEAT_MODE_ONE
             } else {
@@ -1158,8 +1257,15 @@ private fun NativeVideoPlayer(
             }
         }
     }
+    // Rotation/fullscreen dispose this composition and compose the other
+    // orientation's: pause and remember, never release. The incoming
+    // composition resumes the same player at the same position.
     DisposableEffect(player) {
-        onDispose { player.release() }
+        onDispose {
+            session.savedPositionMs = player.currentPosition
+            session.wasPlaying = player.playWhenReady
+            player.pause()
+        }
     }
     // Walk every candidate (muxed first, then adaptive per client/height)
     // before showing an error. Errors from a source already replaced are
@@ -1177,12 +1283,23 @@ private fun NativeVideoPlayer(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    LaunchedEffect(streams) {
+    LaunchedEffect(streams, session.retryTick.value) {
         val current = streams ?: return@LaunchedEffect
+        val key = "$videoId#$attempt#${current.picture.url}#${current.sound.url}"
+        if (session.sourceKey == key) {
+            // Same source already loaded (rotation/fullscreen recompose):
+            // keep position, just resume if it was playing.
+            if (session.wasPlaying && !failed) player.playWhenReady = true
+            return@LaunchedEffect
+        }
+        session.sourceKey = key
         player.stop()
         player.clearMediaItems()
         player.setMediaSource(mergedVideoSource(context, current))
         player.prepare()
+        if (session.savedPositionMs > 500) {
+            player.seekTo(session.savedPositionMs)
+        }
         player.playWhenReady = true
         // Watchdog: a source stuck buffering at 00:00 on mobile data is
         // a dead source, move to the next candidate instead of hanging.
@@ -1267,7 +1384,13 @@ private fun NativeVideoPlayer(
                         Modifier.clip(RoundedCornerShape(999.dp))
                             .background(LocalAccent.current)
                             .soniqraFocus(RoundedCornerShape(999.dp))
-                            .clickable { failed = false; attempt = 0 }
+                            .clickable {
+                                failed = false
+                                attempt = 0
+                                session.sourceKey = null
+                                session.savedPositionMs = 0
+                                session.retryTick.value++
+                            }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Text(
@@ -1299,11 +1422,14 @@ private fun NativeVideoPlayer(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            fullscreen && showControls -> {
+                // The fullscreen dialog owns the only PlayerView; the
+                // inline slot stays black instead of stealing the
+                // surface back. Same player, same position.
+                Box(Modifier.fillMaxSize().background(Color.Black))
+            }
             else -> {
-                // Keyed by fullscreen so the inline view reattaches the
-                // player when the fullscreen dialog closes, back in place.
-                androidx.compose.runtime.key(fullscreen) {
-                    AndroidView(
+                AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             androidx.media3.ui.PlayerView(ctx).apply {
@@ -1316,7 +1442,6 @@ private fun NativeVideoPlayer(
                         },
                         update = { view -> view.player = player },
                     )
-                }
                 if (showControls) {
                     Box(
                         Modifier.align(Alignment.BottomEnd)

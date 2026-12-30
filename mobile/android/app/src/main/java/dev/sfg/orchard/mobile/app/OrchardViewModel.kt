@@ -388,14 +388,28 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val direct = runCatching { graph.directVideo.candidates(videoId) }
                 .getOrDefault(emptyList())
-            if (direct.isNotEmpty()) {
-                direct
-            } else {
-                // Music resolver only when direct clients gave nothing.
-                listOfNotNull(
-                    runCatching { graph.streams.resolveVideo(videoId, 720) }.getOrNull(),
-                )
+            // Long videos: direct 720p picture serves sequential ranges,
+            // but direct audio is refused past ~1 MB without a PO token
+            // (a Short's whole soundtrack fits under that cap, which is
+            // why Shorts played). Pair the direct picture with the
+            // provider's PO-token audio, the same route songs use.
+            val combined = direct.firstOrNull { it.soundCapped }?.let { capped ->
+                runCatching {
+                    val audio = graph.streams.resolve(videoId)
+                    dev.sfg.orchard.mobile.playback.VideoStreams(
+                        picture = capped.picture,
+                        sound = audio,
+                        height = capped.height,
+                        heights = capped.heights,
+                    )
+                }.getOrNull()
             }
+            val providerVideo = if (combined == null && direct.none { !it.soundCapped }) {
+                runCatching { graph.streams.resolveVideo(videoId, 720) }.getOrNull()
+            } else {
+                null
+            }
+            listOfNotNull(combined) + direct + listOfNotNull(providerVideo)
         }
 
     /** Like state/counts, comments and posting for one video or Short. */

@@ -86,11 +86,27 @@ class DirectVideoResolver(
             }
             if (found.size >= MAX_CANDIDATES) break
         }
-        // Muxed (same file for picture and sound) first, then taller
-        // adaptive sources; the player falls through in this order.
+        // Verified live (2026-12-29, long video vs Short): without a PO
+        // token googlevideo only serves the first ~1 MB of every audio
+        // format and of picture formats under 720p, then answers 403;
+        // 720p-and-up picture keeps serving sequential ranges, and a
+        // Short's whole files fit under the cap, which is why Shorts
+        // played and long videos died buffering at 00:00. So usable
+        // (uncapped) sources first, 720p before 1080p (mobile data),
+        // capped-sound sources last: their picture is still good and
+        // the caller can pair it with PO-token audio.
         val ordered = found.sortedWith(
-            compareByDescending<VideoStreams> { it.picture.url == it.sound.url }
-                .thenByDescending { it.height },
+            compareBy<VideoStreams> { it.soundCapped }
+                .thenByDescending { it.picture.url == it.sound.url }
+                .thenBy {
+                    when (it.height) {
+                        720 -> 0
+                        1080 -> 1
+                        480 -> 2
+                        360 -> 3
+                        else -> 4
+                    }
+                },
         )
         if (ordered.isNotEmpty()) candidatesCache[videoId] = ordered
         return ordered
@@ -138,14 +154,32 @@ class DirectVideoResolver(
                 )
             }
         }
-        // A URL the CDN refuses is worse than no URL: probe both files with
-        // a small bounded range and only hand over streams that answer.
-        val playable = options.filter { probe(it.picture) && probe(it.sound) }
+        // A URL the CDN refuses is worse than no URL: probe both files
+        // with a small bounded range. The head alone lies for long
+        // videos (first ~1 MB serves, the rest 403s without a PO
+        // token), so a file bigger than the cap is also probed past
+        // it; capped sound is flagged, not dropped, because its
+        // picture can pair with PO-token audio from the provider.
+        val playable = options.mapNotNull { option ->
+            if (!probe(option.picture, 0) || !probe(option.sound, 0)) {
+                return@mapNotNull null
+            }
+            val pictureCapped = option.picture.contentLength > CAP_BYTES &&
+                !probe(option.picture, CAP_BYTES)
+            if (pictureCapped) return@mapNotNull null
+            val soundCapped = option.sound.contentLength > CAP_BYTES &&
+                !probe(option.sound, CAP_BYTES)
+            option.copy(soundCapped = soundCapped)
+        }
         if (playable.isEmpty() && options.isNotEmpty()) {
             Log.w(TAG, "${client.name} signedIn=$signedIn $videoId: stream probe refused")
         }
         playable.forEach {
-            Log.i(TAG, "${client.name} signedIn=$signedIn $videoId: ${it.height}p direct")
+            Log.i(
+                TAG,
+                "${client.name} signedIn=$signedIn $videoId: ${it.height}p direct" +
+                    if (it.soundCapped) " (sound capped)" else "",
+            )
         }
         return playable
     }
@@ -194,11 +228,11 @@ class DirectVideoResolver(
         }
     }
 
-    private fun probe(stream: ResolvedStream): Boolean = runCatching {
+    private fun probe(stream: ResolvedStream, offset: Long): Boolean = runCatching {
         val request = Request.Builder()
             .url(stream.url)
             .header("User-Agent", stream.userAgent)
-            .header("Range", "bytes=0-1023")
+            .header("Range", "bytes=$offset-${offset + 1023}")
             .build()
         http.newCall(request).execute().use { it.code == 200 || it.code == 206 }
     }.getOrDefault(false)
@@ -300,6 +334,8 @@ class DirectVideoResolver(
         const val DEFAULT_LIFETIME_SECONDS = 6 * 60 * 60L
         const val EXPIRY_MARGIN_MS = 2 * 60 * 1000L
         const val MAX_CANDIDATES = 6
+        /** Past this offset, PO-token-less audio/low picture answers 403. */
+        const val CAP_BYTES = 1024L * 1024
 
         fun client(
             name: String,

@@ -82,15 +82,19 @@ fun HomeScreen(data: HomeData) {
     val downloadedTracks = data.downloadedTracks
     val homeFilter = SoniqraHomeFilterState.current
     var podcastSuggestions by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
-    var videoFeed by remember { mutableStateOf(VideoFeed()) }
-    var videosLoading by remember { mutableStateOf(false) }
+    // Feed lives in shared state: rotating swaps this composition for
+    // the other orientation's, and the page must not reload from zero.
+    var videoFeed by dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.feed
+    var videosLoading by dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.feedLoading
     LaunchedEffect(homeFilter) {
         if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isEmpty()) {
             podcastSuggestions = actions.fetchPodcasts?.invoke().orEmpty()
         }
-        if (homeFilter == SoniqraHomeFilter.VIDEOS && videoFeed.home.isEmpty() && videoFeed.subscriptions.isEmpty()) {
+        if (homeFilter == SoniqraHomeFilter.VIDEOS && !dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.feedLoaded.value && videoFeed.home.isEmpty() && videoFeed.subscriptions.isEmpty()) {
             videosLoading = true
             videoFeed = actions.fetchVideos?.invoke() ?: VideoFeed()
+            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.feedLoaded.value =
+                videoFeed.home.isNotEmpty() || videoFeed.subscriptions.isNotEmpty()
             videosLoading = false
         }
     }
@@ -150,6 +154,7 @@ fun HomeScreen(data: HomeData) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
+            state = dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.homeListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = OrchardChromeHeight),
         ) {

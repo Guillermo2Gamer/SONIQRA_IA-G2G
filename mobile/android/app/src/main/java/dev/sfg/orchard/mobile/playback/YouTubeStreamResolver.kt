@@ -66,7 +66,14 @@ data class ResolvedStream(
 }
 
 /** A music video as two files: the picture alone and its soundtrack. */
-data class VideoStreams(val picture: ResolvedStream, val sound: ResolvedStream, val height: Int, val heights: List<Int>)
+data class VideoStreams(
+    val picture: ResolvedStream,
+    val sound: ResolvedStream,
+    val height: Int,
+    val heights: List<Int>,
+    /** Sound file is refused past ~1 MB without a PO token (long videos). */
+    val soundCapped: Boolean = false,
+)
 
 data class VideoQuality(val videoId: String, val height: Int, val heights: List<Int>)
 

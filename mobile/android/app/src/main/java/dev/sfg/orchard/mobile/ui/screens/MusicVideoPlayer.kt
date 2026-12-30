@@ -25,7 +25,6 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
@@ -38,20 +37,23 @@ internal fun FullscreenVideoEffect(fullscreen: Boolean, onExit: () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     BackHandler(enabled = fullscreen, onBack = onExit)
-    DisposableEffect(fullscreen, activity) {
-        if (fullscreen && activity != null) {
+    // Apply/reset on the flag itself, never on dispose: entering
+    // fullscreen rotates to landscape, which swaps the portrait and
+    // landscape compositions, and a dispose-time reset flipped the
+    // phone back and tore the page down. The incoming composition
+    // reapplies landscape; only leaving fullscreen resets it.
+    androidx.compose.runtime.LaunchedEffect(fullscreen, activity) {
+        if (activity == null) return@LaunchedEffect
+        if (fullscreen) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(WindowInsetsCompat.Type.systemBars())
             }
-        }
-        onDispose {
-            if (fullscreen && activity != null) {
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                    .show(WindowInsetsCompat.Type.systemBars())
-            }
+        } else {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .show(WindowInsetsCompat.Type.systemBars())
         }
     }
 }
