@@ -1,0 +1,321 @@
+/*
+ * Copyright (C) 2026 SFG545
+ *
+ * This file is part of Orchard.
+ *
+ * Orchard is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version.
+ *
+ * Orchard is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+ * A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+ * details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with Orchard. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package dev.sfg.orchard.mobile.playback
+
+import android.util.Log
+import dev.sfg.orchard.mobile.auth.YouTubeSession
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Direct picture+sound streams for normal YouTube videos and Shorts, from
+ * InnerTube player clients that hand out plain URLs: no signature cipher, no
+ * n-sig, no PO token in the URL. Verified live against public videos: IOS,
+ * ANDROID and ANDROID_VR (the last one needs visitorData or it answers
+ * LOGIN_REQUIRED "confirm you are not a bot") return avc1 + mp4a adaptive
+ * formats whose URLs answer bounded Range requests with 206. The WEB and
+ * WEB_EMBEDDED_PLAYER clients answer UNPLAYABLE/ERROR for the same videos,
+ * which is the embed error 152 family, and the WEB_REMIX music resolver
+ * gives no usable stream for normal uploads. Calls block; call on IO.
+ */
+class DirectVideoResolver(
+    private val http: OkHttpClient,
+    private val session: () -> YouTubeSession?,
+) {
+    private val cache = ConcurrentHashMap<String, VideoStreams>()
+
+    @Volatile private var visitorData: String = ""
+
+    fun resolve(videoId: String, maxHeight: Int): VideoStreams? {
+        val key = "$videoId:$maxHeight"
+        cache[key]?.takeIf { it.picture.expiresAtMs > System.currentTimeMillis() + EXPIRY_MARGIN_MS }
+            ?.let { return it }
+        // Anonymous first: those URLs are the verified ones. The signed-in
+        // pass covers age-restricted or members-only videos.
+        for (signedIn in listOf(false, true)) {
+            if (signedIn && session()?.cookie.isNullOrBlank()) break
+            for (client in CLIENTS) {
+                val streams = runCatching { resolveWith(client, videoId, maxHeight, signedIn) }
+                    .onFailure { Log.w(TAG, "${client.name} failed for $videoId", it) }
+                    .getOrNull()
+                if (streams != null) {
+                    cache[key] = streams
+                    return streams
+                }
+            }
+        }
+        return null
+    }
+
+    private fun resolveWith(
+        client: Client,
+        videoId: String,
+        maxHeight: Int,
+        signedIn: Boolean,
+    ): VideoStreams? {
+        val json = player(client, videoId, signedIn) ?: return null
+        json.optJSONObject("responseContext")?.optString("visitorData")
+            ?.takeIf(String::isNotBlank)?.let { visitorData = it }
+        val status = json.optJSONObject("playabilityStatus")
+        if (status?.optString("status") != "OK") {
+            Log.w(
+                TAG,
+                "${client.name} signedIn=$signedIn $videoId: " +
+                    "${status?.optString("status")} ${status?.optString("reason")}",
+            )
+            return null
+        }
+        val streaming = json.optJSONObject("streamingData") ?: return null
+        val expiresAtMs = System.currentTimeMillis() +
+            streaming.optLong("expiresInSeconds", DEFAULT_LIFETIME_SECONDS) * 1000
+        val adaptive = formats(streaming.optJSONArray("adaptiveFormats"))
+        val picture = pickVideo(adaptive, maxHeight)
+        val sound = pickAudio(adaptive)
+        val streams = when {
+            picture != null && sound != null -> VideoStreams(
+                picture = picture.toStream(client, expiresAtMs),
+                sound = sound.toStream(client, expiresAtMs),
+                height = picture.quality,
+                heights = adaptive.filter { it.isVideo && it.isAvc1 }
+                    .map { it.quality }.distinct().sorted(),
+            )
+            else -> {
+                // Muxed-only answer (itag 18 family): one file, both roles.
+                val muxed = pickVideo(formats(streaming.optJSONArray("formats")), maxHeight)
+                    ?: return null
+                val stream = muxed.toStream(client, expiresAtMs)
+                VideoStreams(stream, stream, muxed.quality, listOf(muxed.quality))
+            }
+        }
+        // A URL the CDN refuses is worse than no URL: probe both files with
+        // a small bounded range and only hand over streams that answer.
+        if (!probe(streams.picture) || !probe(streams.sound)) {
+            Log.w(TAG, "${client.name} signedIn=$signedIn $videoId: stream probe refused")
+            return null
+        }
+        Log.i(TAG, "${client.name} signedIn=$signedIn $videoId: ${streams.height}p direct")
+        return streams
+    }
+
+    private fun player(client: Client, videoId: String, signedIn: Boolean): JSONObject? {
+        val clientJson = JSONObject(client.context.toString())
+        val visitor = visitorData.ifBlank { session()?.visitorData.orEmpty() }
+        if (visitor.isNotBlank()) clientJson.put("visitorData", visitor)
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", clientJson))
+            .put("videoId", videoId)
+            .put("playbackContext", JSONObject().put(
+                "contentPlaybackContext",
+                JSONObject().put("html5Preference", "HTML5_PREF_WANTS"),
+            ))
+            .put("racyCheckOk", true)
+            .put("contentCheckOk", true)
+        val builder = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/player?key=$WEB_KEY&prettyPrint=false")
+            .header("Content-Type", "application/json")
+            .header("User-Agent", client.userAgent)
+            .header("X-YouTube-Client-Name", client.clientId)
+            .header("X-YouTube-Client-Version", client.context.optString("clientVersion"))
+            .header("Origin", ORIGIN)
+            .header("Referer", "$ORIGIN/")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+        if (visitor.isNotBlank()) builder.header("X-Goog-Visitor-Id", visitor)
+        if (signedIn) {
+            session()?.let { s ->
+                if (s.cookie.isNotBlank()) {
+                    builder.header("Cookie", s.cookie)
+                    sapisid(s.cookie)?.let { id ->
+                        val ts = System.currentTimeMillis() / 1000
+                        builder.header("Authorization", "SAPISIDHASH ${ts}_${sha1("$ts $id $ORIGIN")}")
+                    }
+                    builder.header("X-Goog-AuthUser", s.accountIndex.toString())
+                }
+            }
+        }
+        return http.newCall(builder.build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                Log.w(TAG, "${client.name} player HTTP ${response.code} for $videoId")
+                return@use null
+            }
+            response.body?.string()?.let { JSONObject(it) }
+        }
+    }
+
+    private fun probe(stream: ResolvedStream): Boolean = runCatching {
+        val request = Request.Builder()
+            .url(stream.url)
+            .header("User-Agent", stream.userAgent)
+            .header("Range", "bytes=0-1023")
+            .build()
+        http.newCall(request).execute().use { it.code == 200 || it.code == 206 }
+    }.getOrDefault(false)
+
+    private data class Format(
+        val url: String,
+        val mimeType: String,
+        val width: Int,
+        val height: Int,
+        val bitrate: Int,
+        val contentLength: Long,
+    ) {
+        val isVideo get() = mimeType.startsWith("video/")
+        val isAvc1 get() = "avc1" in mimeType
+        /** Short side, so a 720x1280 Short counts as 720 like a 1280x720 video. */
+        val quality get() = minOf(width, height).takeIf { it > 0 } ?: height
+    }
+
+    private fun formats(array: JSONArray?): List<Format> {
+        if (array == null) return emptyList()
+        return (0 until array.length()).mapNotNull { i ->
+            val f = array.optJSONObject(i) ?: return@mapNotNull null
+            // Only plain URLs: ciphered formats need signature/n-sig solving
+            // these clients do not ask for.
+            val url = f.optString("url").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            Format(
+                url = url,
+                mimeType = f.optString("mimeType"),
+                width = f.optInt("width"),
+                height = f.optInt("height"),
+                bitrate = f.optInt("bitrate"),
+                contentLength = f.optString("contentLength").toLongOrNull() ?: 0,
+            )
+        }
+    }
+
+    private fun pickVideo(formats: List<Format>, maxHeight: Int): Format? {
+        val videos = formats.filter { it.isVideo && it.quality > 0 }
+        if (videos.isEmpty()) return null
+        // avc1 decodes everywhere; vp9 next, av01 last.
+        for (pool in listOf(
+            videos.filter { it.isAvc1 },
+            videos.filter { "vp9" in it.mimeType || "vp09" in it.mimeType },
+            videos,
+        )) {
+            if (pool.isEmpty()) continue
+            val within = pool.filter { maxHeight <= 0 || it.quality <= maxHeight }
+            return if (within.isNotEmpty()) {
+                within.maxWith(compareBy({ it.quality }, { it.bitrate }))
+            } else {
+                pool.minWith(compareBy({ it.quality }, { it.bitrate }))
+            }
+        }
+        return null
+    }
+
+    private fun pickAudio(formats: List<Format>): Format? {
+        val audios = formats.filter { it.mimeType.startsWith("audio/") }
+        if (audios.isEmpty()) return null
+        val mp4a = audios.filter { "mp4a" in it.mimeType }
+        return (mp4a.ifEmpty { audios }).maxByOrNull { it.bitrate }
+    }
+
+    private fun Format.toStream(client: Client, expiresAtMs: Long) = ResolvedStream(
+        url = url,
+        mimeType = mimeType.ifBlank { "video/mp4" },
+        expiresAtMs = expiresAtMs,
+        bitrateKbps = bitrate / 1000,
+        userAgent = client.userAgent,
+        contentLength = contentLength,
+    )
+
+    private fun sapisid(cookie: String): String? {
+        val map = cookie.split(';').mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) null else part.substring(0, i).trim() to part.substring(i + 1).trim()
+        }.toMap()
+        return map["SAPISID"] ?: map["__Secure-3PAPISID"] ?: map["__Secure-1PAPISID"]
+    }
+
+    private fun sha1(value: String): String =
+        MessageDigest.getInstance("SHA-1").digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    private class Client(
+        val name: String,
+        val clientId: String,
+        val userAgent: String,
+        val context: JSONObject,
+    )
+
+    private companion object {
+        const val TAG = "DirectVideoResolver"
+        const val ORIGIN = "https://www.youtube.com"
+        // Public InnerTube WEB client key, the same one youtube.com ships.
+        const val WEB_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+        const val DEFAULT_LIFETIME_SECONDS = 6 * 60 * 60L
+        const val EXPIRY_MARGIN_MS = 2 * 60 * 1000L
+
+        fun client(
+            name: String,
+            clientId: String,
+            userAgent: String,
+            context: JSONObject,
+        ) = Client(name, clientId, userAgent, context)
+
+        val CLIENTS = listOf(
+            client(
+                "IOS", "5",
+                "com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                JSONObject()
+                    .put("clientName", "IOS")
+                    .put("clientVersion", "20.11.6")
+                    .put("deviceMake", "Apple")
+                    .put("deviceModel", "iPhone16,2")
+                    .put("osName", "iOS")
+                    .put("osVersion", "18.3.2.22D82")
+                    .put("hl", "es-419")
+                    .put("gl", "MX"),
+            ),
+            client(
+                "ANDROID", "3",
+                "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+                JSONObject()
+                    .put("clientName", "ANDROID")
+                    .put("clientVersion", "20.10.38")
+                    .put("osName", "Android")
+                    .put("osVersion", "14")
+                    .put("androidSdkVersion", 34)
+                    .put("hl", "es-419")
+                    .put("gl", "MX"),
+            ),
+            client(
+                "ANDROID_VR", "28",
+                "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+                    "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                JSONObject()
+                    .put("clientName", "ANDROID_VR")
+                    .put("clientVersion", "1.65.10")
+                    .put("deviceMake", "Oculus")
+                    .put("deviceModel", "Quest 3")
+                    .put("osName", "Android")
+                    .put("osVersion", "12L")
+                    .put("androidSdkVersion", 32)
+                    .put("hl", "es-419")
+                    .put("gl", "MX"),
+            ),
+        )
+    }
+}

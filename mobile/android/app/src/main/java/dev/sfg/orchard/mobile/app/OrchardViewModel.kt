@@ -376,16 +376,19 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
     }.getOrDefault(emptyList())
 
     /**
-     * Native picture+sound streams for a normal-YouTube video, resolved by
-     * the same InnerTube resolver downloads use. Null when YouTube will not
-     * give a stream for it; the UI then tries the next source.
+     * Native picture+sound streams for a normal-YouTube video or Short.
+     * The direct InnerTube resolver goes first: the WEB_REMIX music
+     * resolver gives no usable stream for normal uploads. Music resolver
+     * stays as the last resort. Null when neither gives a stream; the UI
+     * then tries the next height.
      */
     suspend fun resolveVideoStream(
         videoId: String,
         maxHeight: Int,
     ): dev.sfg.orchard.mobile.playback.VideoStreams? =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { graph.streams.resolveVideo(videoId, maxHeight) }.getOrNull()
+            runCatching { graph.directVideo.resolve(videoId, maxHeight) }.getOrNull()
+                ?: runCatching { graph.streams.resolveVideo(videoId, maxHeight) }.getOrNull()
         }
 
     /** Pauses the music so a video's own sound never overlaps it. */

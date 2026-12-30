@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,8 +53,10 @@ import androidx.compose.material3.TextFieldDefaults
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -192,6 +196,33 @@ internal fun SoniqraVideosSpace(
     }
     var downloadFor by remember { mutableStateOf<CatalogItem.Song?>(null) }
 
+    // Shorts is immersive like YouTube: no header, no search row, no page
+    // padding. The feed fills the useful area; navigation stays below it
+    // (vertical) or in the sidebar (horizontal), and the mini player is
+    // hidden by the chrome while this tab is active.
+    if (videoTab == 2 && openChannel == null) {
+        CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                ShortsFeed(
+                    shorts = shorts,
+                    loading = shortsLoading,
+                    onDownload = { downloadFor = it },
+                )
+                downloadFor?.let { target ->
+                    DownloadChoices(
+                        target = target,
+                        onDownloadAudio = onDownloadAudio,
+                        onDownloadVideo = onDownloadVideo,
+                        onClose = { downloadFor = null },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                    )
+                }
+            }
+        }
+        return
+    }
+
     CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         if (openChannel != null) {
@@ -274,37 +305,12 @@ internal fun SoniqraVideosSpace(
         Spacer(Modifier.height(14.dp))
 
         downloadFor?.let { target ->
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF17171C)).padding(16.dp),
-            ) {
-                Text("Descargar: ${target.title}", color = CanopyColors.Text, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(10.dp))
-                listOf(
-                    "Audio · calidad normal" to { onDownloadAudio?.invoke(target.track, dev.sfg.orchard.mobile.model.AudioQuality.NORMAL) },
-                    "Audio · calidad alta" to { onDownloadAudio?.invoke(target.track, dev.sfg.orchard.mobile.model.AudioQuality.HIGH) },
-                    "Video · 360p" to { onDownloadVideo?.invoke(target.track, 360) },
-                    "Video · 720p" to { onDownloadVideo?.invoke(target.track, 720) },
-                    "Video · 1080p" to { onDownloadVideo?.invoke(target.track, 1080) },
-                ).forEach { (label, action) ->
-                    Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .soniqraFocus(RoundedCornerShape(12.dp))
-                            .clickable { action(); downloadFor = null }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                    ) { Text(label, color = CanopyColors.Text, fontWeight = FontWeight.SemiBold) }
-                    Spacer(Modifier.height(8.dp))
-                }
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .soniqraFocus(RoundedCornerShape(12.dp))
-                        .clickable { downloadFor = null }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text("Cancelar", color = CanopyColors.MutedStrong, fontWeight = FontWeight.Bold) }
-            }
+            DownloadChoices(
+                target = target,
+                onDownloadAudio = onDownloadAudio,
+                onDownloadVideo = onDownloadVideo,
+                onClose = { downloadFor = null },
+            )
             Spacer(Modifier.height(16.dp))
         }
 
@@ -431,13 +437,61 @@ internal fun SoniqraVideosSpace(
     }
 }
 
+/** Download quality choices for one video, shared by grid and Shorts. */
+@Composable
+private fun DownloadChoices(
+    target: CatalogItem.Song,
+    onDownloadAudio: ((dev.sfg.orchard.mobile.model.Track, dev.sfg.orchard.mobile.model.AudioQuality) -> Unit)?,
+    onDownloadVideo: ((dev.sfg.orchard.mobile.model.Track, Int) -> Unit)?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF17171C)).padding(16.dp),
+    ) {
+        Text("Descargar: ${target.title}", color = CanopyColors.Text, fontWeight = FontWeight.Bold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(10.dp))
+        listOf(
+            "Audio · calidad normal" to { onDownloadAudio?.invoke(target.track, dev.sfg.orchard.mobile.model.AudioQuality.NORMAL) },
+            "Audio · calidad alta" to { onDownloadAudio?.invoke(target.track, dev.sfg.orchard.mobile.model.AudioQuality.HIGH) },
+            "Video · 360p" to { onDownloadVideo?.invoke(target.track, 360) },
+            "Video · 720p" to { onDownloadVideo?.invoke(target.track, 720) },
+            "Video · 1080p" to { onDownloadVideo?.invoke(target.track, 1080) },
+        ).forEach { (label, action) ->
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .soniqraFocus(RoundedCornerShape(12.dp))
+                    .clickable { action(); onClose() }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) { Text(label, color = CanopyColors.Text, fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.height(8.dp))
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .soniqraFocus(RoundedCornerShape(12.dp))
+                .clickable { onClose() }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text("Cancelar", color = CanopyColors.MutedStrong, fontWeight = FontWeight.Bold) }
+    }
+}
+
 private val LocalVideoResolver =
     compositionLocalOf<(suspend (String, Int) -> dev.sfg.orchard.mobile.playback.VideoStreams?)?> { null }
 
 private fun videoEmbedId(item: CatalogItem.Song): String =
     item.track.musicVideoId.ifBlank { item.track.id }
 
-/** Vertical Shorts feed: swipe up/down for the next one, plays inside SONIQRA. */
+/**
+ * Immersive Shorts, like YouTube in both orientations: the 9:16 video fills
+ * the useful area (full width in portrait, full height in landscape, never
+ * cropped), the blurred thumbnail fills whatever is left, title/channel sit
+ * at the bottom over a gradient and actions run down the right side.
+ * Swipe up/down for the next Short. No header, search or hint text here.
+ */
 @Composable
 private fun ShortsFeed(
     shorts: List<CatalogItem.Song>,
@@ -445,79 +499,136 @@ private fun ShortsFeed(
     onDownload: (CatalogItem.Song) -> Unit,
 ) {
     when {
-        loading -> Text(
-            tr("Cargando Shorts…", "Loading Shorts…"),
-            color = CanopyColors.MutedStrong,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(vertical = 24.dp),
-        )
-        shorts.isEmpty() -> Text(
-            tr(
-                "No salieron Shorts todavía. Revisa tu conexión y vuelve a entrar.",
-                "No Shorts yet. Check your connection and come back.",
-            ),
-            color = CanopyColors.MutedStrong,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(vertical = 24.dp),
-        )
+        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                tr("Cargando Shorts…", "Loading Shorts…"),
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        shorts.isEmpty() -> Box(
+            Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                tr(
+                    "No salieron Shorts todavía. Revisa tu conexión y vuelve a entrar.",
+                    "No Shorts yet. Check your connection and come back.",
+                ),
+                color = Color.White,
+                fontSize = 14.sp,
+            )
+        }
         else -> {
             val pagerState = androidx.compose.foundation.pager.rememberPagerState { shorts.size }
             androidx.compose.foundation.pager.VerticalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(560.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(Color.Black),
+                modifier = Modifier.fillMaxSize().background(Color.Black),
             ) { page ->
                 val item = shorts[page]
-                Box(Modifier.fillMaxSize()) {
-                    if (page == pagerState.currentPage) {
-                        NativeVideoPlayer(
-                            videoEmbedId(item),
-                            Modifier.fillMaxSize(),
-                            loop = true,
-                            showControls = false,
-                        )
-                    } else {
-                        ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 18, pixels = 720)
-                    }
-                    Column(
-                        Modifier.align(Alignment.BottomStart)
-                            .padding(start = 14.dp, end = 90.dp, bottom = 14.dp),
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Blurred thumbnail behind everything, so the area the
+                    // 9:16 video does not cover is never a dead black box.
+                    ArtworkTile(
+                        item.artworkUrl,
+                        item.title,
+                        Modifier.fillMaxSize().blur(28.dp),
+                        0,
+                        pixels = 360,
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                    // Largest 9:16 box that fits: portrait fills the width,
+                    // landscape fills the height and centers, sidebar and
+                    // navigation stay outside this area.
+                    // Portrait navigation floats over the content, so the
+                    // useful area ends above it; landscape has the sidebar
+                    // on the side and the full height is useful.
+                    val bottomInset = if (maxWidth <= maxHeight) 78.dp else 0.dp
+                    val usefulHeight = maxHeight - bottomInset
+                    val videoWidth = minOf(maxWidth, usefulHeight * 9 / 16)
+                    val videoHeight = videoWidth * 16 / 9
+                    Box(
+                        Modifier.size(width = videoWidth, height = videoHeight)
+                            .align(Alignment.TopCenter)
+                            .offset(y = (usefulHeight - videoHeight) / 2),
                     ) {
-                        if (item.track.artist.isNotBlank()) {
+                        if (page == pagerState.currentPage) {
+                            NativeVideoPlayer(
+                                videoEmbedId(item),
+                                Modifier.fillMaxSize(),
+                                loop = true,
+                                showControls = false,
+                            )
+                        } else {
+                            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 0, pixels = 720)
+                        }
+                        // Bottom gradient so title/channel read over any frame.
+                        Box(
+                            Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.32f)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                                    ),
+                                ),
+                        )
+                        Column(
+                            Modifier.align(Alignment.BottomStart)
+                                .padding(start = 14.dp, end = 84.dp, bottom = 18.dp),
+                        ) {
+                            if (item.track.artist.isNotBlank()) {
+                                Text(
+                                    item.track.artist,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
                             Text(
-                                item.track.artist,
+                                item.title,
                                 color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Text(
-                            item.title,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // Actions down the right side, clear of the title.
+                        Column(
+                            Modifier.align(Alignment.BottomEnd)
+                                .padding(end = 12.dp, bottom = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                Modifier.size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.45f))
+                                    .soniqraFocus(CircleShape)
+                                    .clickable { onDownload(item) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "⬇",
+                                    color = Color.White,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Text(
+                                tr("Descargar", "Download"),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
-                    Box(
-                        Modifier.align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 14.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(LocalAccent.current)
-                            .soniqraFocus(RoundedCornerShape(999.dp))
-                            .clickable { onDownload(item) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) { Text("⬇", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
                 }
             }
-            Text(
-                tr("Desliza hacia arriba para el siguiente Short.", "Swipe up for the next Short."),
-                color = CanopyColors.MutedStrong,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
         }
     }
 }
@@ -956,12 +1067,13 @@ private fun VideoCard(
 }
 
 /**
- * Native playback inside SONIQRA: picture and soundtrack streams from the
- * same InnerTube resolver downloads use, merged in ExoPlayer. The YouTube
- * embed is only a fallback the user can ask for, because embeds answer
- * many normal videos with error 152 ("video no disponible") even when the
- * video itself plays fine. Sources are tried in order (720p, 360p, 1080p);
- * if none works the user gets a clear message, never YouTube's error page.
+ * Native playback inside SONIQRA: direct picture and soundtrack streams
+ * from the InnerTube player clients (see DirectVideoResolver), merged in
+ * ExoPlayer. The YouTube embed is only a fallback the user can ask for,
+ * because embeds answer many normal videos with error 152 ("video no
+ * disponible") even when the video itself plays fine. Heights are tried
+ * in order (720p, 360p, 1080p); if none works the user gets a clear
+ * message, never YouTube's error page.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -1089,6 +1201,7 @@ private fun NativeVideoPlayer(
                     androidx.media3.ui.PlayerView(ctx).apply {
                         this.player = player
                         useController = showControls
+                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                         setBackgroundColor(android.graphics.Color.BLACK)
                     }
                 },
@@ -1114,19 +1227,26 @@ private fun mergedVideoSource(
                         .setUserAgent(stream.userAgent),
                 ),
             ) { spec ->
-                // Bounded ranges, like the main player: an open-ended
-                // googlevideo request is answered at dial-up speed.
-                if (spec.length == androidx.media3.common.C.LENGTH_UNSET.toLong() &&
-                    stream.contentLength > spec.position
-                ) {
-                    spec.subrange(0, stream.contentLength - spec.position)
+                // Bounded chunks: verified live, googlevideo answers an
+                // open-ended or whole-file range with 403 and only serves
+                // sequential bounded ranges (8 MB chunks answer 206).
+                val remaining = if (stream.contentLength > spec.position) {
+                    stream.contentLength - spec.position
                 } else {
-                    spec
+                    CHUNK_BYTES
                 }
+                val wanted = if (spec.length == androidx.media3.common.C.LENGTH_UNSET.toLong()) {
+                    remaining
+                } else {
+                    minOf(spec.length, remaining)
+                }
+                spec.subrange(0, minOf(wanted, CHUNK_BYTES))
             },
         ).createMediaSource(
             androidx.media3.common.MediaItem.fromUri(stream.url),
         )
+    // Muxed answer: picture and sound are the same file, play it once.
+    if (streams.picture.url == streams.sound.url) return part(streams.picture)
     return androidx.media3.exoplayer.source.MergingMediaSource(
         true,
         true,
@@ -1134,6 +1254,8 @@ private fun mergedVideoSource(
         part(streams.sound),
     )
 }
+
+private const val CHUNK_BYTES = 8L * 1024 * 1024
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable

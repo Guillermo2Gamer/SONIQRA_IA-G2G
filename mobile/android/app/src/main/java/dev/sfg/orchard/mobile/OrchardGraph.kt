@@ -123,6 +123,10 @@ class OrchardGraph(context: Context) {
     val streams: YouTubeStreamResolver by lazy {
         YouTubeStreamResolver(youtube, auth, ::audioQuality, { downloads })
     }
+    /** Direct streams for normal YouTube videos/Shorts, separate from music. */
+    val directVideo by lazy {
+        dev.sfg.orchard.mobile.playback.DirectVideoResolver(http) { auth.session() }
+    }
     val catalog = CatalogRepository(youtube, auth)
     internal val appleMusic = dev.sfg.orchard.mobile.applemusic.AppleMusicCatalog(context, http, providerAsset)
     internal val catalogRouter = dev.sfg.orchard.mobile.catalog.CatalogRouter(catalog, appleMusic) {

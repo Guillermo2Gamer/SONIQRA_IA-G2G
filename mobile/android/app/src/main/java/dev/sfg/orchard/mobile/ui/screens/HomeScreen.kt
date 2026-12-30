@@ -128,6 +128,25 @@ fun HomeScreen(data: HomeData) {
         )
     }
 
+    // Shorts immersive: no masthead, no Editar inicio, no page scroll.
+    if (soniqraShortsImmersive()) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            SoniqraVideosSpace(
+                feed = videoFeed,
+                loading = videosLoading,
+                onSearch = actions.searchVideos,
+                onOpenChannel = actions.fetchChannelVideos,
+                onFetchAccount = actions.fetchVideoAccount,
+                onFetchSection = actions.fetchVideoSection,
+                onDownloadAudio = actions.downloadAudio,
+                onDownloadVideo = actions.downloadVideo,
+                onResolveVideo = actions.resolveVideoStream,
+                onPauseMusic = actions.pauseMusic,
+            )
+        }
+        return
+    }
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -386,13 +405,15 @@ fun HomeScreen(data: HomeData) {
                 }
             }
 
-            item {
-                Box(
-                    Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TextButton(onClick = actions.editLayout) {
-                        Text("Editar inicio", color = CanopyColors.Muted)
+            if (homeFilter != SoniqraHomeFilter.VIDEOS) {
+                item {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextButton(onClick = actions.editLayout) {
+                            Text("Editar inicio", color = CanopyColors.Muted)
+                        }
                     }
                 }
             }

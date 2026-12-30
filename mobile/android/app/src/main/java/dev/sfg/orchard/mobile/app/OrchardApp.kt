@@ -373,7 +373,9 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 }
                 // Portrait: the hint bar is part of the dock layout, so it
                 // never floats over content. Foldable keeps it by the sidebar.
-                if (!chromeHidden && !playerOpen && isFoldable) {
+                if (!chromeHidden && !playerOpen && isFoldable &&
+                    !dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()
+                ) {
                     dev.sfg.orchard.mobile.ui.components.GamepadHintBar(
                         Modifier.align(Alignment.BottomCenter)
                             .padding(bottom = 14.dp, start = 248.dp)

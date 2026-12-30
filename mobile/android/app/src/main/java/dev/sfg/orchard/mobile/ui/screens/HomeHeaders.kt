@@ -308,6 +308,14 @@ internal object SoniqraYouTubeTabState {
     var current by androidx.compose.runtime.mutableStateOf(0)
 }
 
+/**
+ * Shorts takes the whole useful area like YouTube: home header, search and
+ * the mini player step aside, only the navigation stays.
+ */
+internal fun soniqraShortsImmersive(): Boolean =
+    SoniqraHomeFilterState.current == SoniqraHomeFilter.VIDEOS &&
+        SoniqraYouTubeTabState.current == 2
+
 /** Podcast detection from the words YouTube Music itself puts on the item or its shelf. */
 internal fun isPodcastItem(item: CatalogItem, sectionTitle: String = ""): Boolean {
     val text = (item.title + " " + catalogSubtitle(item) + " " + sectionTitle).lowercase()

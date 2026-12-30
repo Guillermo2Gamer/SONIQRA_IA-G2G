@@ -20,6 +20,8 @@
 
 package dev.sfg.orchard.mobile.ui.foldable
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.sfg.orchard.mobile.model.BuiltInHomeSection
 import dev.sfg.orchard.mobile.model.CatalogItem
@@ -41,6 +44,7 @@ import dev.sfg.orchard.mobile.ui.screens.HomeData
 import dev.sfg.orchard.mobile.ui.screens.VideoFeed
 import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter
 import dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState
+import dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive
 import dev.sfg.orchard.mobile.ui.screens.isPodcastItem
 import dev.sfg.orchard.mobile.ui.screens.itemMatchesHomeFilter
 import dev.sfg.orchard.mobile.ui.screens.HomeSectionSheet
@@ -91,6 +95,26 @@ fun FoldableHomeScreen(data: HomeData) {
             videoFeed = actions.fetchVideos?.invoke() ?: VideoFeed()
             videosLoading = false
         }
+    }
+
+    // Shorts immersive in landscape too: no header, feed fills the area
+    // beside the sidebar, mini player hidden by the sidebar chrome.
+    if (soniqraShortsImmersive()) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            dev.sfg.orchard.mobile.ui.screens.SoniqraVideosSpace(
+                feed = videoFeed,
+                loading = videosLoading,
+                onSearch = actions.searchVideos,
+                onOpenChannel = actions.fetchChannelVideos,
+                onFetchAccount = actions.fetchVideoAccount,
+                onFetchSection = actions.fetchVideoSection,
+                onDownloadAudio = actions.downloadAudio,
+                onDownloadVideo = actions.downloadVideo,
+                onResolveVideo = actions.resolveVideoStream,
+                onPauseMusic = actions.pauseMusic,
+            )
+        }
+        return
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

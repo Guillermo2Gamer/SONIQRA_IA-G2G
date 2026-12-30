@@ -163,7 +163,10 @@ fun SoniqraSidebar(
         }
         }
         Spacer(Modifier.weight(1f))
-        miniPlayer()
+        // Shorts immersive: the mini player steps aside, sidebar nav stays.
+        if (!dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) {
+            miniPlayer()
+        }
     }
 }
 
