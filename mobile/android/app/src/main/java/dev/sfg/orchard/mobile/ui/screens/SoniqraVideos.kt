@@ -128,6 +128,10 @@ internal fun SoniqraVideosSpace(
     onVideoSocial: VideoSocialActions? = null,
     onPauseMusic: (() -> Unit)? = null,
 ) {
+    // Preload the warm YouTube WebView/session as soon as the space
+    // opens, so the first video does not pay a cold WebView (~10 s).
+    val warmContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { SoniqraWebWarm.warm(warmContext) }
     var query by SoniqraVideoState.query
     var searching by SoniqraVideoState.searching
     var channels by SoniqraVideoState.channels

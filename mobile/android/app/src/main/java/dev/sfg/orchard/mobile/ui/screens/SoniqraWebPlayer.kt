@@ -35,8 +35,11 @@ import dev.sfg.orchard.mobile.ui.components.tr
 /**
  * The real mobile watch page inside SONIQRA, not the embed: embeds
  * answer many normal videos with error 152, the watch page plays them
- * with the account session. Page chrome around the player is hidden
- * and the player fills the whole box, so no small video with strips.
+ * with the account session. Only YouTube's own top/pivot bars are
+ * hidden by CSS; nothing is pinned or ancestor-hidden, which broke
+ * the video surface in 20037 (sound with a black screen) even though
+ * the plain page in 20035 showed the picture. The 16:9 box clips the
+ * page right below the player, so it reads as a clean player.
  * Autoplay is unmuted by script: the page mutes it and shows an
  * "ACTIVAR SONIDO" overlay even when gestures are not required.
  */
@@ -55,10 +58,10 @@ internal fun YouTubeWebPlayer(
     DisposableEffect(Unit) {
         onDispose {
             customCallback?.onCustomViewHidden()
-            webView?.let {
-                it.loadUrl("about:blank")
-                it.destroy()
-            }
+            // Park the warm view instead of destroying it: engine, DNS,
+            // TLS, cookies and the page's JS stay alive for the next
+            // video, which is most of the ~10 s entry cost.
+            webView?.let { SoniqraWebWarm.park(it) }
             webView = null
         }
     }
@@ -86,25 +89,25 @@ internal fun YouTubeWebPlayer(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.loadWithOverviewMode = true
-                    settings.useWideViewPort = true
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    // Plain Chrome mobile agent: the default WebView
-                    // agent carries "; wv" and YouTube serves it a
-                    // degraded player.
-                    settings.userAgentString = CHROME_MOBILE_UA
-                    // The login WebView already stored this account's
-                    // YouTube cookies here, so the watch page opens
-                    // signed in, with its language and recommendations.
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                SoniqraWebWarm.take(context).apply {
+                    // Inject as soon as navigation starts, not only on
+                    // page-finished: the script polls for the player,
+                    // so unmute/fill land seconds earlier.
                     webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(
+                            view: WebView?,
+                            url: String?,
+                            favicon: android.graphics.Bitmap?,
+                        ) {
+                            view?.evaluateJavascript(
+                                if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null,
+                            )
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            view?.evaluateJavascript(if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null)
+                            view?.evaluateJavascript(
+                                if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null,
+                            )
                         }
                     }
                     webChromeClient = object : WebChromeClient() {
@@ -158,6 +161,67 @@ internal fun YouTubeWebPlayer(
     }
 }
 
+
+/**
+ * One warm WebView for the YouTube space. Entering YouTube preloads
+ * the mobile site (engine, DNS/TLS, cookies, player JS), so opening
+ * a video only pays the watch-page navigation, not a cold WebView.
+ * The view is parked, never destroyed, between videos.
+ */
+internal object SoniqraWebWarm {
+    private var parked: WebView? = null
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun warm(context: android.content.Context) {
+        if (parked != null) return
+        parked = create(context).apply {
+            loadUrl(
+                "https://m.youtube.com/?hl=es-419&gl=MX",
+                mapOf("Accept-Language" to "es-419,es;q=0.9"),
+            )
+        }
+    }
+
+    fun take(context: android.content.Context): WebView {
+        val view = parked ?: create(context)
+        parked = null
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        return view
+    }
+
+    fun park(view: WebView) {
+        view.evaluateJavascript(
+            "document.querySelectorAll('video').forEach(function(v){v.pause();});",
+            null,
+        )
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        if (parked == null) parked = view else view.destroy()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun create(context: android.content.Context): WebView =
+        WebView(context.applicationContext).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            // No overview/wide-viewport scaling: it shrank the player
+            // into the small letterboxed page seen in 20035.
+            settings.loadWithOverviewMode = false
+            settings.useWideViewPort = false
+            settings.textZoom = 100
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            // Plain Chrome mobile agent: the default WebView agent
+            // carries "; wv" and YouTube serves it a degraded player.
+            settings.userAgentString = CHROME_MOBILE_UA
+            // The login WebView already stored this account's YouTube
+            // cookies here, so pages open signed in, in Spanish.
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            setBackgroundColor(android.graphics.Color.BLACK)
+        }
+}
+
 private const val CHROME_MOBILE_UA =
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -170,37 +234,31 @@ private fun WebView.loadWatchPage(videoId: String, shorts: Boolean) {
     )
 }
 
-// Hide everything that is not an ancestor of the player, pin the
-// player to the viewport, and keep it unmuted and playing. Runs on
-// an interval because the page builds the player after load and
-// re-mutes on some transitions.
+// CSS-only cleanup plus unmute/play. Never hide siblings or pin the
+// player: 20037 did that and the picture went black while the sound
+// kept playing. Runs on an interval because the page builds the
+// player after load and re-mutes on some transitions.
 private const val FILL_AND_UNMUTE_JS = """
 (function(){
   if (window.__soniqraFill) return;
   window.__soniqraFill = 1;
-  var css = document.createElement('style');
-  css.textContent =
-    'html,body{margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important}' +
-    '#player-container-id,.player-container{position:fixed!important;inset:0!important;' +
-    'width:100vw!important;height:100vh!important;max-height:100vh!important;z-index:9999!important;background:#000!important}' +
-    '.html5-video-player{width:100%!important;height:100%!important;background:#000!important}' +
-    'video{width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important}';
-  document.head.appendChild(css);
+  function style(){
+    if (!document.head) return;
+    if (document.getElementById('soniqra-css')) return;
+    var css = document.createElement('style');
+    css.id = 'soniqra-css';
+    css.textContent =
+      'html,body{margin:0!important;padding:0!important;background:#000!important;overflow-x:hidden!important}' +
+      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}' +
+      '#player-container-id,.player-container{margin:0!important;padding:0!important;' +
+      'width:100%!important;max-width:100%!important;background:#000!important}' +
+      '.html5-video-player{width:100%!important;height:100%!important;background:#000!important}' +
+      'video{width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important}';
+    document.head.appendChild(css);
+  }
   function fix(){
-    var p = document.querySelector('#player-container-id') ||
-            document.querySelector('.html5-video-player');
-    if (p) {
-      var el = p;
-      while (el && el !== document.body) {
-        var parent = el.parentElement;
-        if (!parent) break;
-        for (var i = 0; i < parent.children.length; i++) {
-          var c = parent.children[i];
-          if (c !== el) c.style.display = 'none';
-        }
-        el = parent;
-      }
-    }
+    style();
+    if (window.scrollY > 0) window.scrollTo(0, 0);
     var unmute = document.querySelector(
       '.ytp-unmute, button[aria-label*="Activar sonido" i], ' +
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
@@ -212,7 +270,7 @@ private const val FILL_AND_UNMUTE_JS = """
     });
   }
   fix();
-  setInterval(fix, 700);
+  setInterval(fix, 400);
 })();
 """
 

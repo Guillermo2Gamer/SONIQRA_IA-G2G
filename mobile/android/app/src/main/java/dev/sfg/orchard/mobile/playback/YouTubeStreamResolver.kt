@@ -204,6 +204,13 @@ class YouTubeStreamResolver(
         return null
     }
 
+    /** Fresh provider picture+sound, forcing a new player/PO token. */
+    fun resolveVideoFresh(videoId: String, maxHeight: Int): VideoStreams {
+        invalidate(videoId)
+        refresh += videoId
+        return resolveVideo(videoId, maxHeight)
+    }
+
     /** Every provider stream is signed-in; this forces a fresh player and token. */
     fun resolveAuthenticatedDirect(videoId: String): ResolvedStream {
         invalidate(videoId)

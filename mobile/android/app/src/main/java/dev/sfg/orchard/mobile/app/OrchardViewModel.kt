@@ -471,34 +471,95 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
             ).apply { mkdirs() }
             val base = track.title.ifBlank { videoId }
                 .replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { videoId }
-            var lastError = "sin fuentes"
-            val routes = mutableListOf<Pair<String, () -> dev.sfg.orchard.mobile.playback.VideoStreams?>>(
-                "proveedor" to {
-                    runCatching { graph.streams.resolveVideo(videoId, maxHeight) }.getOrNull()
+            // Provider (PO token) first for real, fresh player/token;
+            // direct routes only after it, each candidate in turn.
+            // A 403 mid-file re-resolves a fresh URL and resumes at
+            // the same byte with smaller ranges instead of insisting
+            // on the condemned URL (20037 died at byte 3145728).
+            class Route(
+                val name: String,
+                val streams: dev.sfg.orchard.mobile.playback.VideoStreams,
+                val refreshPicture: () -> dev.sfg.orchard.mobile.playback.ResolvedStream?,
+                val refreshSound: () -> dev.sfg.orchard.mobile.playback.ResolvedStream?,
+            )
+            fun providerRoute(height: Int): Route? {
+                val streams = runCatching {
+                    graph.streams.resolveVideoFresh(videoId, height)
+                }.getOrNull() ?: return null
+                return Route(
+                    "proveedor ${height}p",
+                    streams,
+                    { runCatching { graph.streams.resolveVideoFresh(videoId, height).picture }.getOrNull() },
+                    { runCatching { graph.streams.resolveVideoFresh(videoId, height).sound }.getOrNull() },
+                )
+            }
+            var directIndex = 0
+            val routeFactories = mutableListOf<Pair<String, () -> Route?>>(
+                "proveedor" to { providerRoute(maxHeight) },
+                "proveedor 360p" to {
+                    if (maxHeight == 360) null else providerRoute(360)
                 },
-                "directo 720p + audio proveedor" to {
+                "directo + audio proveedor" to {
                     val direct = runCatching { graph.directVideo.candidates(videoId) }
                         .getOrDefault(emptyList())
                     val picture = direct.firstOrNull { it.height >= 720 } ?: direct.firstOrNull()
-                    val audio = runCatching { graph.streams.resolve(videoId) }.getOrNull()
+                    val audio = runCatching {
+                        graph.streams.resolveAuthenticatedDirect(videoId)
+                    }.getOrNull()
                     if (picture != null && audio != null) {
-                        picture.copy(sound = audio, soundCapped = false)
+                        Route(
+                            "directo ${picture.height}p + audio proveedor",
+                            picture.copy(sound = audio, soundCapped = false),
+                            {
+                                runCatching { graph.directVideo.candidates(videoId) }
+                                    .getOrDefault(emptyList())
+                                    .firstOrNull { it.height == picture.height }?.picture
+                            },
+                            {
+                                runCatching {
+                                    graph.streams.resolveAuthenticatedDirect(videoId)
+                                }.getOrNull()
+                            },
+                        )
                     } else {
                         null
                     }
                 },
-                "directo" to {
-                    runCatching { graph.directVideo.candidates(videoId) }
-                        .getOrDefault(emptyList())
-                        .firstOrNull { !it.soundCapped }
-                },
             )
-            for ((routeName, resolve) in routes) {
-                val streams = resolve()
-                if (streams == null) {
-                    lastError = "$routeName: sin fuentes"
+            // Every direct candidate gets its own turn, not just one.
+            repeat(6) {
+                routeFactories += "directo" to {
+                    val direct = runCatching { graph.directVideo.candidates(videoId) }
+                        .getOrDefault(emptyList())
+                        .filter { !it.soundCapped }
+                    val candidate = direct.getOrNull(directIndex++)
+                    candidate?.let {
+                        Route(
+                            "directo ${it.source}",
+                            it,
+                            {
+                                runCatching { graph.directVideo.candidates(videoId) }
+                                    .getOrDefault(emptyList())
+                                    .firstOrNull { c -> c.height == it.height }?.picture
+                            },
+                            {
+                                runCatching { graph.directVideo.candidates(videoId) }
+                                    .getOrDefault(emptyList())
+                                    .firstOrNull { c -> c.height == it.height }?.sound
+                            },
+                        )
+                    }
+                }
+            }
+            val errors = mutableListOf<String>()
+            var lastError = "sin fuentes"
+            for ((routeName, resolve) in routeFactories) {
+                val route = resolve()
+                if (route == null) {
+                    errors += "$routeName: sin fuentes"
                     continue
                 }
+                val streams = route.streams
                 val result = runCatching {
                     val totalBytes = streams.picture.contentLength +
                         if (streams.picture.url == streams.sound.url) 0 else streams.sound.contentLength
@@ -521,24 +582,30 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     fun fetch(
                         stream: dev.sfg.orchard.mobile.playback.ResolvedStream,
                         file: java.io.File,
+                        refresh: () -> dev.sfg.orchard.mobile.playback.ResolvedStream?,
                     ) {
+                        var current = stream
                         val total = stream.contentLength
                         var got = 0L
+                        var chunkBytes = RANGE_CHUNK_BYTES
+                        var refreshesLeft = 10
                         file.outputStream().use { output ->
                             while (total <= 0 || got < total) {
-                                val end = if (total > 0) {
-                                    minOf(got + RANGE_CHUNK_BYTES - 1, total - 1)
+                                val want = if (total > 0) {
+                                    minOf(chunkBytes, total - got)
                                 } else {
-                                    got + RANGE_CHUNK_BYTES - 1
+                                    chunkBytes
                                 }
+                                val end = got + want - 1
                                 var chunk: ByteArray? = null
                                 var lastCode = 0
+                                var refused = false
                                 repeat(3) {
                                     if (chunk != null) return@repeat
                                     runCatching {
-                                        val conn = java.net.URL(stream.url)
+                                        val conn = java.net.URL(current.url)
                                             .openConnection() as java.net.HttpURLConnection
-                                        stream.requestHeaders.forEach { (k, v) ->
+                                        current.requestHeaders.forEach { (k, v) ->
                                             conn.setRequestProperty(k, v)
                                         }
                                         conn.setRequestProperty("Range", "bytes=$got-$end")
@@ -546,18 +613,60 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                                         conn.readTimeout = 30_000
                                         lastCode = conn.responseCode
                                         if (lastCode == 200 || lastCode == 206) {
-                                            chunk = conn.inputStream.use { it.readBytes() }
+                                            conn.inputStream.use { input ->
+                                                // A 200 ignores Range: skip
+                                                // what we already have and
+                                                // take only this chunk.
+                                                var skip = if (lastCode == 200) got else 0L
+                                                while (skip > 0) {
+                                                    val skipped = input.skip(skip)
+                                                    if (skipped <= 0) break
+                                                    skip -= skipped
+                                                }
+                                                val buffer = ByteArray(want.toInt())
+                                                var read = 0
+                                                while (read < buffer.size) {
+                                                    val n = input.read(
+                                                        buffer, read, buffer.size - read,
+                                                    )
+                                                    if (n < 0) break
+                                                    read += n
+                                                }
+                                                chunk = buffer.copyOf(read)
+                                            }
+                                        } else if (lastCode == 401 || lastCode == 403 ||
+                                            lastCode == 410
+                                        ) {
+                                            refused = true
                                         }
                                     }
                                 }
                                 val data = chunk
-                                    ?: error("HTTP $lastCode en el byte $got")
+                                if (data == null) {
+                                    // Refused URL: mint a fresh one and
+                                    // resume at this byte, smaller ranges.
+                                    val fresh = if (refused && refreshesLeft > 0) {
+                                        refreshesLeft--
+                                        runCatching { refresh() }.getOrNull()
+                                    } else {
+                                        null
+                                    }
+                                    if (fresh != null &&
+                                        (total <= 0 || fresh.contentLength <= 0 ||
+                                            fresh.contentLength == total)
+                                    ) {
+                                        current = fresh
+                                        chunkBytes = maxOf(64L * 1024, chunkBytes / 2)
+                                        continue
+                                    }
+                                    error("HTTP $lastCode en el byte $got")
+                                }
                                 if (data.isEmpty()) break
                                 output.write(data)
                                 got += data.size
                                 doneBytes += data.size
                                 report()
-                                if (total <= 0 && data.size < RANGE_CHUNK_BYTES) break
+                                if (total <= 0 && data.size < want) break
                             }
                         }
                         check(total <= 0 || got == total) {
@@ -566,13 +675,13 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     }
                     val outFile = java.io.File(dir, "$base-${streams.height}p.mp4")
                     if (streams.picture.url == streams.sound.url) {
-                        fetch(streams.picture, outFile)
+                        fetch(streams.picture, outFile, route.refreshPicture)
                     } else {
                         val picFile = java.io.File(dir, ".$base-pic.tmp")
                         val audFile = java.io.File(dir, ".$base-aud.tmp")
                         try {
-                            fetch(streams.picture, picFile)
-                            fetch(streams.sound, audFile)
+                            fetch(streams.picture, picFile, route.refreshPicture)
+                            fetch(streams.sound, audFile, route.refreshSound)
                             muxMp4(picFile, audFile, outFile)
                         } finally {
                             picFile.delete()
@@ -600,7 +709,8 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     showWarning("Video descargado en ${height}p con sonido en Movies/SONIQRA")
                     return@launch
                 }
-                lastError = "$routeName: ${result.exceptionOrNull()?.message ?: "error"}"
+                errors += "${route.name}: ${result.exceptionOrNull()?.message ?: "error"}"
+                lastError = errors.joinToString("; ")
             }
             setVideoItem(
                 DownloadItem(
@@ -843,4 +953,4 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
     }
 }
 
-private const val RANGE_CHUNK_BYTES = 1024L * 1024
+private const val RANGE_CHUNK_BYTES = 256L * 1024

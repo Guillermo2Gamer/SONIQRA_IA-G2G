@@ -116,11 +116,9 @@ internal object OrchardWidgetRenderer {
         val layout = if (expanded) R.layout.widget_player_expanded else R.layout.widget_player_compact
         val views = RemoteViews(context.packageName, layout)
         val track = state.currentTrack
-        val backgroundHeight = if (expanded) 176 else 88
-        views.setImageViewBitmap(
-            R.id.widget_background,
-            widgetBackground(accent, BACKGROUND_WIDTH, backgroundHeight),
-        )
+        // Fully translucent like Guille's reference: no card, shell or
+        // painted background behind cover/text/controls/progress.
+        views.setViewVisibility(R.id.widget_background, View.GONE)
         if (artwork != null) {
             views.setImageViewBitmap(
                 R.id.widget_artwork,

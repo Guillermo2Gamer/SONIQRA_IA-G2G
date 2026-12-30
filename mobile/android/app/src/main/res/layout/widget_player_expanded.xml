@@ -3,14 +3,15 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_shell">
+    android:background="@android:color/transparent">
 
   <ImageView
       android:id="@+id/widget_background"
       android:layout_width="match_parent"
       android:layout_height="match_parent"
       android:contentDescription="@null"
-      android:scaleType="fitXY" />
+      android:scaleType="fitXY"
+      android:visibility="gone" />
 
   <LinearLayout
       android:layout_width="match_parent"
@@ -49,7 +50,11 @@
           android:maxLines="1"
           android:text="@string/widget_ready"
           android:textColor="#FFFF5C9E"
-          android:textSize="11sp" />
+          android:textSize="9sp"
+          android:shadowColor="#CC000000"
+          android:shadowDx="0"
+          android:shadowDy="1"
+          android:shadowRadius="4" />
 
       <TextView
           android:id="@+id/widget_title"
@@ -62,7 +67,11 @@
           android:maxLines="2"
           android:text="@string/widget_nothing_playing"
           android:textColor="#FFF3F5F7"
-          android:textSize="18sp" />
+          android:textSize="14sp"
+          android:shadowColor="#CC000000"
+          android:shadowDx="0"
+          android:shadowDy="1"
+          android:shadowRadius="4" />
 
       <TextView
           android:id="@+id/widget_artist"
@@ -74,7 +83,11 @@
           android:maxLines="1"
           android:text="@string/widget_open_orchard"
           android:textColor="#FFD7DFE6"
-          android:textSize="12sp" />
+          android:textSize="10sp"
+          android:shadowColor="#CC000000"
+          android:shadowDx="0"
+          android:shadowDy="1"
+          android:shadowRadius="4" />
 
       <TextView
           android:id="@+id/widget_album"
@@ -85,7 +98,11 @@
           android:includeFontPadding="false"
           android:maxLines="1"
           android:textColor="#FF9AA7B4"
-          android:textSize="11sp" />
+          android:textSize="9sp"
+          android:shadowColor="#CC000000"
+          android:shadowDx="0"
+          android:shadowDy="1"
+          android:shadowRadius="4" />
 
       <LinearLayout
           android:layout_width="wrap_content"
@@ -98,7 +115,7 @@
             android:id="@+id/widget_previous"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:background="@drawable/widget_control_background"
+            android:background="@android:color/transparent"
             android:contentDescription="@string/previous"
             android:padding="8dp"
             android:scaleType="fitCenter"
@@ -120,7 +137,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:layout_marginStart="7dp"
-            android:background="@drawable/widget_control_background"
+            android:background="@android:color/transparent"
             android:contentDescription="@string/next"
             android:padding="8dp"
             android:scaleType="fitCenter"
