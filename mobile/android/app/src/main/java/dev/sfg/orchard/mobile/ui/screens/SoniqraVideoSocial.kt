@@ -70,6 +70,10 @@ internal fun VideoSocialBar(videoId: String) {
     var showComments by remember(videoId) { mutableStateOf(false) }
     var message by remember(videoId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val likeFailedMessage = tr(
+        "No se pudo con tu sesión actual. Revisa que estés iniciado en YouTube.",
+        "Your current session could not do that. Check you are signed in to YouTube.",
+    )
     LaunchedEffect(videoId) {
         social = runCatching { actions.load(videoId) }.getOrNull()
     }
@@ -94,10 +98,7 @@ internal fun VideoSocialBar(videoId: String) {
                         social = social?.copy(liked = target)
                         message = ""
                     } else {
-                        message = tr(
-                            "No se pudo con tu sesión actual. Revisa que estés iniciado en YouTube.",
-                            "Your current session could not do that. Check you are signed in to YouTube.",
-                        )
+                        message = likeFailedMessage
                     }
                     busy = false
                 }
@@ -169,6 +170,11 @@ internal fun CommentsPanel(videoId: String, onClose: (() -> Unit)? = null) {
     var posting by remember(videoId) { mutableStateOf(false) }
     var message by remember(videoId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val postedMessage = tr("Comentario publicado.", "Comment posted.")
+    val postFailedMessage = tr(
+        "No se pudo comentar con tu sesión actual.",
+        "Your current session could not post the comment.",
+    )
     LaunchedEffect(videoId) {
         comments = runCatching { actions.comments(videoId) }.getOrDefault(emptyList())
     }
@@ -281,17 +287,11 @@ internal fun CommentsPanel(videoId: String, onClose: (() -> Unit)? = null) {
                             }.getOrDefault(false)
                             if (ok) {
                                 draft = ""
-                                message = tr(
-                                    "Comentario publicado.",
-                                    "Comment posted.",
-                                )
+                                message = postedMessage
                                 comments = runCatching { actions.comments(videoId) }
                                     .getOrDefault(comments.orEmpty())
                             } else {
-                                message = tr(
-                                    "No se pudo comentar con tu sesión actual.",
-                                    "Your current session could not post the comment.",
-                                )
+                                message = postFailedMessage
                             }
                             posting = false
                         }
