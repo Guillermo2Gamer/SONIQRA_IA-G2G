@@ -5,8 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -588,6 +585,17 @@ private fun ShortsFeed(
                 androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
                     .collect { SoniqraVideoState.shortsPage.value = it }
             }
+            val prefetchResolver = LocalVideoResolver.current
+            LaunchedEffect(pagerState.currentPage, shorts) {
+                val resolver = prefetchResolver ?: return@LaunchedEffect
+                for (ahead in 1..2) {
+                    val next = shorts.getOrNull(pagerState.currentPage + ahead)
+                        ?: continue
+                    launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { resolver(videoEmbedId(next)) }
+                    }
+                }
+            }
             androidx.compose.foundation.pager.VerticalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize().background(Color.Black),
@@ -610,14 +618,15 @@ private fun ShortsFeed(
                     // Portrait navigation floats over the content, so the
                     // useful area ends above it; landscape has the sidebar
                     // on the side and the full height is useful.
-                    val bottomInset = if (maxWidth <= maxHeight) 78.dp else 0.dp
-                    val usefulHeight = maxHeight - bottomInset
-                    val videoWidth = minOf(maxWidth, usefulHeight * 9 / 16)
-                    val videoHeight = videoWidth * 16 / 9
+                    // Portrait fills the whole area down to the
+                    // navigation (the player crops to fill, like
+                    // YouTube); landscape centers the 9:16 column.
+                    val portrait = maxWidth <= maxHeight
+                    val videoWidth = if (portrait) maxWidth else minOf(maxWidth, maxHeight * 9 / 16)
+                    val videoHeight = if (portrait) maxHeight else videoWidth * 16 / 9
                     Box(
                         Modifier.size(width = videoWidth, height = videoHeight)
-                            .align(Alignment.TopCenter)
-                            .offset(y = (usefulHeight - videoHeight) / 2),
+                            .align(Alignment.Center),
                     ) {
                         if (page == pagerState.currentPage) {
                             NativeVideoPlayer(
@@ -625,6 +634,7 @@ private fun ShortsFeed(
                                 Modifier.fillMaxSize(),
                                 loop = true,
                                 showControls = false,
+                                fillCrop = true,
                             )
                         } else {
                             ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 0, pixels = 720)
@@ -642,7 +652,7 @@ private fun ShortsFeed(
                         )
                         Column(
                             Modifier.align(Alignment.BottomStart)
-                                .padding(start = 14.dp, end = 84.dp, bottom = 18.dp),
+                                .padding(start = 14.dp, end = 84.dp, bottom = 92.dp),
                         ) {
                             if (item.track.artist.isNotBlank()) {
                                 Text(
@@ -666,7 +676,7 @@ private fun ShortsFeed(
                         // Actions down the right side, clear of the title.
                         Column(
                             Modifier.align(Alignment.BottomEnd)
-                                .padding(end = 12.dp, bottom = 18.dp),
+                                .padding(end = 12.dp, bottom = 92.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -1197,6 +1207,10 @@ internal object SoniqraPlayerState {
     val showEmbed = mutableStateOf(false)
     val fullscreen = mutableStateOf(false)
     val retryTick = mutableStateOf(0)
+    /** 0 = Auto; otherwise the height the user picked. */
+    val quality = mutableStateOf(0)
+    /** Last failure detail, shown small on the failure screen. */
+    val diagnostic = mutableStateOf("")
 
     fun resetFor(id: String) {
         if (videoId == id) return
@@ -1209,6 +1223,8 @@ internal object SoniqraPlayerState {
         failed.value = false
         showEmbed.value = false
         fullscreen.value = false
+        quality.value = 0
+        diagnostic.value = ""
     }
 }
 
@@ -1219,6 +1235,7 @@ private fun NativeVideoPlayer(
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
     loop: Boolean = false,
     showControls: Boolean = true,
+    fillCrop: Boolean = false,
 ) {
     val resolver = LocalVideoResolver.current
     val context = LocalContext.current
@@ -1233,12 +1250,18 @@ private fun NativeVideoPlayer(
     LaunchedEffect(videoId) {
         if (candidates != null) return@LaunchedEffect
         if (resolver == null) {
-            failed = true
+            session.diagnostic.value = "sin resolver"
+            showEmbed = true
             return@LaunchedEffect
         }
         val resolved = runCatching { resolver(videoId) }.getOrDefault(emptyList())
         candidates = resolved
-        if (resolved.isEmpty()) failed = true
+        if (resolved.isEmpty()) {
+            // No native source at all: the YouTube web player takes
+            // over by itself, no button press needed.
+            session.diagnostic.value = "sin fuentes nativas"
+            showEmbed = true
+        }
     }
 
     val player = remember(videoId) {
@@ -1277,7 +1300,9 @@ private fun NativeVideoPlayer(
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 val list = candidates ?: return
                 if (list.getOrNull(attempt) !== streams) return
-                if (attempt < list.lastIndex) attempt++ else failed = true
+                session.diagnostic.value =
+                    "${streams?.source.orEmpty()} ${error.errorCodeName}"
+                if (attempt < list.lastIndex) attempt++ else showEmbed = true
             }
         }
         player.addListener(listener)
@@ -1303,13 +1328,14 @@ private fun NativeVideoPlayer(
         player.playWhenReady = true
         // Watchdog: a source stuck buffering at 00:00 on mobile data is
         // a dead source, move to the next candidate instead of hanging.
-        kotlinx.coroutines.delay(14_000)
+        kotlinx.coroutines.delay(6_000)
         val list = candidates ?: return@LaunchedEffect
         if (list.getOrNull(attempt) === current &&
             player.currentPosition < 500 &&
             player.playbackState != androidx.media3.common.Player.STATE_READY
         ) {
-            if (attempt < list.lastIndex) attempt++ else failed = true
+            session.diagnostic.value = "${current.source} sin cargar en 6 s"
+            if (attempt < list.lastIndex) attempt++ else showEmbed = true
         }
     }
 
@@ -1364,7 +1390,44 @@ private fun NativeVideoPlayer(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            showEmbed -> YouTubeEmbedPlayer(videoId, Modifier.fillMaxSize())
+            showEmbed -> Box(Modifier.fillMaxSize()) {
+                YouTubeWebPlayer(videoId, Modifier.fillMaxSize(), shorts = loop)
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp))
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .soniqraFocus(RoundedCornerShape(999.dp))
+                            .clickable {
+                                showEmbed = false
+                                failed = false
+                                attempt = 0
+                                session.sourceKey = null
+                                session.savedPositionMs = 0
+                                session.retryTick.value++
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            tr("Reintentar nativo", "Retry native"),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (session.diagnostic.value.isNotBlank()) {
+                        Text(
+                            session.diagnostic.value,
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
             failed -> Column(
                 Modifier.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1378,6 +1441,14 @@ private fun NativeVideoPlayer(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (session.diagnostic.value.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        session.diagnostic.value,
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 11.sp,
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
@@ -1386,6 +1457,7 @@ private fun NativeVideoPlayer(
                             .soniqraFocus(RoundedCornerShape(999.dp))
                             .clickable {
                                 failed = false
+                                showEmbed = false
                                 attempt = 0
                                 session.sourceKey = null
                                 session.savedPositionMs = 0
@@ -1408,7 +1480,7 @@ private fun NativeVideoPlayer(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Text(
-                            tr("Probar reproductor de YouTube", "Try YouTube player"),
+                            tr("Reproductor de YouTube", "YouTube player"),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
@@ -1435,14 +1507,43 @@ private fun NativeVideoPlayer(
                             androidx.media3.ui.PlayerView(ctx).apply {
                                 this.player = player
                                 useController = showControls
-                                resizeMode =
+                                resizeMode = if (fillCrop) {
+                                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                } else {
                                     androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                }
                                 setBackgroundColor(android.graphics.Color.BLACK)
                             }
                         },
                         update = { view -> view.player = player },
                     )
                 if (showControls) {
+                    QualitySelector(
+                        candidates = candidates.orEmpty(),
+                        currentHeight = streams?.height ?: 0,
+                        selected = session.quality.value,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    ) { height ->
+                        session.quality.value = height
+                        val list = candidates.orEmpty()
+                        val index = if (height == 0) {
+                            0
+                        } else {
+                            list.indexOfFirst { it.height == height }
+                                .takeIf { it >= 0 }
+                                ?: list.withIndex()
+                                    .filter { it.value.height < height }
+                                    .maxByOrNull { it.value.height }?.index
+                                ?: list.withIndex()
+                                    .minByOrNull { it.value.height }?.index
+                                ?: 0
+                        }
+                        if (index != attempt) {
+                            session.savedPositionMs = player.currentPosition
+                            session.sourceKey = null
+                            attempt = index
+                        }
+                    }
                     Box(
                         Modifier.align(Alignment.BottomEnd)
                             .padding(10.dp)
@@ -1460,6 +1561,75 @@ private fun NativeVideoPlayer(
                             ),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Auto / 144p..1080p picker over the heights this video really has. */
+@Composable
+private fun QualitySelector(
+    candidates: List<dev.sfg.orchard.mobile.playback.VideoStreams>,
+    currentHeight: Int,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    onPick: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val heights = (candidates.flatMap { it.heights } + candidates.map { it.height })
+        .distinct().filter { it in 144..1080 }.sortedDescending()
+    if (heights.size < 2) return
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        Box(
+            Modifier.clip(RoundedCornerShape(999.dp))
+                .background(Color.Black.copy(alpha = 0.55f))
+                .soniqraFocus(RoundedCornerShape(999.dp))
+                .clickable { open = !open }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Text(
+                if (selected == 0) {
+                    tr("Auto", "Auto") + if (currentHeight > 0) " ${currentHeight}p" else ""
+                } else {
+                    "${selected}p"
+                },
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        if (open) {
+            Spacer(Modifier.height(6.dp))
+            Column(
+                Modifier.clip(RoundedCornerShape(14.dp))
+                    .background(Color.Black.copy(alpha = 0.85f))
+                    .padding(6.dp),
+            ) {
+                for (height in listOf(0) + heights) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (height == selected) {
+                                    Color.White.copy(alpha = 0.18f)
+                                } else {
+                                    Color.Transparent
+                                },
+                            )
+                            .soniqraFocus(RoundedCornerShape(10.dp))
+                            .clickable {
+                                open = false
+                                onPick(height)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (height == 0) tr("Auto", "Auto") else "${height}p",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
@@ -1519,18 +1689,42 @@ private const val CHUNK_BYTES = 8L * 1024 * 1024
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubeEmbedPlayer(
+private fun YouTubeWebPlayer(
     videoId: String,
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+    shorts: Boolean = false,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var customView by remember { mutableStateOf<android.view.View?>(null) }
+    var customCallback by remember {
+        mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null)
+    }
     DisposableEffect(Unit) {
         onDispose {
+            customCallback?.onCustomViewHidden()
             webView?.let {
                 it.loadUrl("about:blank")
                 it.destroy()
             }
             webView = null
+        }
+    }
+    if (customView != null) {
+        // Real fullscreen from the web player: its own surface in a
+        // full-screen dialog, back/exit returns to the same page.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { customCallback?.onCustomViewHidden() },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { customView!! },
+                )
+            }
         }
     }
     Box(
@@ -1548,43 +1742,40 @@ private fun YouTubeEmbedPlayer(
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    // The default WebView user agent carries "; wv" and
-                    // YouTube's embed answers it with a black player that
-                    // never configures (the error-153 family). A plain
-                    // Chrome mobile agent gets the real player.
+                    // Plain Chrome mobile agent: the default WebView
+                    // agent carries "; wv" and YouTube serves it a
+                    // degraded player.
                     settings.userAgentString = CHROME_MOBILE_UA
+                    // The login WebView already stored this account's
+                    // YouTube cookies here, so the watch page opens
+                    // signed in, with its language and recommendations.
+                    CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    var retriedNoCookie = false
-                    webViewClient = object : WebViewClient() {
-                        override fun onReceivedError(
-                            view: WebView,
-                            request: WebResourceRequest,
-                            error: WebResourceError,
+                    webViewClient = WebViewClient()
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowCustomView(
+                            view: android.view.View?,
+                            callback: CustomViewCallback?,
                         ) {
-                            // Main frame failed: one retry on the nocookie
-                            // host, still inside SONIQRA.
-                            if (request.isForMainFrame && !retriedNoCookie) {
-                                retriedNoCookie = true
-                                val id = view.tag as? String ?: return
-                                view.loadUrl(
-                                    "https://www.youtube-nocookie.com/embed/$id" +
-                                        "?autoplay=1&playsinline=1&rel=0",
-                                    mapOf("Referer" to "https://www.youtube.com/"),
-                                )
-                            }
+                            customView = view
+                            customCallback = callback
+                        }
+
+                        override fun onHideCustomView() {
+                            customView = null
+                            customCallback = null
                         }
                     }
-                    webChromeClient = WebChromeClient()
                     setBackgroundColor(android.graphics.Color.BLACK)
                     webView = this
                     tag = videoId
-                    loadEmbed(videoId)
+                    loadWatchPage(videoId, shorts)
                 }
             },
             update = { view ->
                 if (view.tag != videoId) {
                     view.tag = videoId
-                    view.loadEmbed(videoId)
+                    view.loadWatchPage(videoId, shorts)
                 }
             },
         )
@@ -1596,17 +1787,14 @@ private const val CHROME_MOBILE_UA =
         "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
 /**
- * Black-player fix: the old route loaded a hand-made iframe page with a
- * youtube.com base URL and origin=https://www.youtube.com, so the embed
- * saw a page claiming to be youtube.com that was not, and never configured
- * itself (black screen, title underneath). Loading the real embed page
- * directly, with an explicit Referer header and a Chrome user agent (see
- * the factory), is the route YouTube accepts; a main-frame error retries
- * once on youtube-nocookie.
+ * The real mobile watch page inside SONIQRA, not the embed: embeds
+ * answer many normal videos with error 152, the watch page plays them
+ * with the account session and its own fullscreen control.
  */
-private fun WebView.loadEmbed(videoId: String) {
+private fun WebView.loadWatchPage(videoId: String, shorts: Boolean) {
+    val path = if (shorts) "shorts/$videoId" else "watch?v=$videoId"
     loadUrl(
-        "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1",
-        mapOf("Referer" to "https://www.youtube.com/"),
+        "https://m.youtube.com/$path?hl=es-419&gl=MX&autoplay=1",
+        mapOf("Accept-Language" to "es-419,es;q=0.9"),
     )
 }

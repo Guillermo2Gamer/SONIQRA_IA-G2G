@@ -22,7 +22,10 @@ package dev.sfg.orchard.mobile.playback
 import android.util.Log
 import dev.sfg.orchard.mobile.auth.YouTubeSession
 import java.security.MessageDigest
+import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -47,6 +50,24 @@ class DirectVideoResolver(
 ) {
     private val candidatesCache = ConcurrentHashMap<String, List<VideoStreams>>()
 
+    // Short timeouts: a dead route must fail in seconds, not stack up
+    // behind the shared client's 12 s connect / 25 s read.
+    private val fastHttp: OkHttpClient = http.newBuilder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
+        .build()
+
+    private val pool = Executors.newFixedThreadPool(8) { runnable ->
+        Thread(runnable, "soniqra-video-resolver").apply { isDaemon = true }
+    }
+
+    /** Warm the cache for the next Short so swiping feels instant. */
+    fun prefetch(videoId: String) {
+        if (candidatesCache.containsKey(videoId)) return
+        pool.execute { runCatching { candidates(videoId) } }
+    }
+
     @Volatile private var visitorData: String = ""
 
     fun resolve(videoId: String, maxHeight: Int): VideoStreams? =
@@ -69,22 +90,14 @@ class DirectVideoResolver(
                     it.first().picture.expiresAtMs > System.currentTimeMillis() + EXPIRY_MARGIN_MS
             }
             ?.let { return it }
-        val found = mutableListOf<VideoStreams>()
-        for (signedIn in listOf(false, true)) {
-            if (signedIn && session()?.cookie.isNullOrBlank()) break
-            for (client in CLIENTS) {
-                val fromClient = runCatching { resolveAllWith(client, videoId, signedIn) }
-                    .onFailure { Log.w(TAG, "${client.name} failed for $videoId", it) }
-                    .getOrDefault(emptyList())
-                for (streams in fromClient) {
-                    if (found.none { it.picture.url == streams.picture.url }) {
-                        found += streams
-                    }
-                }
-                // Enough fallbacks; more clients only add latency.
-                if (found.size >= MAX_CANDIDATES) break
-            }
-            if (found.size >= MAX_CANDIDATES) break
+        // Race the anonymous clients in parallel and keep the first
+        // client that answers with playable streams; probing every
+        // client in series took minutes on mobile data. The signed-in
+        // pass only runs when anonymous gives nothing (age-restricted
+        // or members-only videos).
+        var found = raceClients(videoId, signedIn = false)
+        if (found.isEmpty() && !session()?.cookie.isNullOrBlank()) {
+            found = raceClients(videoId, signedIn = true)
         }
         // Verified live (2026-12-29, long video vs Short): without a PO
         // token googlevideo only serves the first ~1 MB of every audio
@@ -104,12 +117,49 @@ class DirectVideoResolver(
                         1080 -> 1
                         480 -> 2
                         360 -> 3
-                        else -> 4
+                        240 -> 4
+                        144 -> 5
+                        else -> 6
                     }
                 },
         )
         if (ordered.isNotEmpty()) candidatesCache[videoId] = ordered
         return ordered
+    }
+
+    private fun raceClients(videoId: String, signedIn: Boolean): List<VideoStreams> {
+        val futures = CLIENTS.map { client ->
+            pool.submit(Callable {
+                runCatching { resolveAllWith(client, videoId, signedIn) }
+                    .onFailure { Log.w(TAG, "${client.name} failed for $videoId", it) }
+                    .getOrDefault(emptyList())
+            })
+        }
+        // First non-empty answer wins; stragglers are cancelled so a
+        // slow client never holds playback hostage.
+        val deadline = System.currentTimeMillis() + RACE_DEADLINE_MS
+        while (System.currentTimeMillis() < deadline) {
+            for (future in futures) {
+                if (future.isDone) {
+                    val result = runCatching { future.get() }.getOrDefault(emptyList())
+                    if (result.isNotEmpty()) {
+                        futures.forEach { it.cancel(true) }
+                        return result
+                    }
+                }
+            }
+            if (futures.all { it.isDone }) break
+            Thread.sleep(40)
+        }
+        futures.forEach { it.cancel(true) }
+        return futures.firstNotNullOfOrNull { future ->
+            if (future.isDone && !future.isCancelled) {
+                runCatching { future.get() }.getOrDefault(emptyList())
+                    .takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        } ?: emptyList()
     }
 
     private fun resolveAllWith(
@@ -140,10 +190,11 @@ class DirectVideoResolver(
         // Progressive muxed file (itag 18 family): one file, both roles.
         pickVideo(formats(streaming.optJSONArray("formats")), 0)?.let { muxed ->
             val stream = muxed.toStream(client, expiresAtMs)
-            options += VideoStreams(stream, stream, muxed.quality, heights)
+            options += VideoStreams(stream, stream, muxed.quality, heights,
+                        source = "${client.name} ${muxed.quality}p muxed")
         }
         if (sound != null) {
-            for (height in listOf(720, 360, 1080, 480)) {
+            for (height in listOf(720, 1080, 480, 360, 240, 144)) {
                 val picture = pickVideo(adaptive, height) ?: continue
                 if (options.any { it.picture.url == picture.url }) continue
                 options += VideoStreams(
@@ -151,6 +202,7 @@ class DirectVideoResolver(
                     sound = sound.toStream(client, expiresAtMs),
                     height = picture.quality,
                     heights = heights,
+                    source = "${client.name} ${picture.quality}p",
                 )
             }
         }
@@ -160,16 +212,22 @@ class DirectVideoResolver(
         // token), so a file bigger than the cap is also probed past
         // it; capped sound is flagged, not dropped, because its
         // picture can pair with PO-token audio from the provider.
-        val playable = options.mapNotNull { option ->
-            if (!probe(option.picture, 0) || !probe(option.sound, 0)) {
-                return@mapNotNull null
-            }
-            val pictureCapped = option.picture.contentLength > CAP_BYTES &&
-                !probe(option.picture, CAP_BYTES)
-            if (pictureCapped) return@mapNotNull null
-            val soundCapped = option.sound.contentLength > CAP_BYTES &&
-                !probe(option.sound, CAP_BYTES)
-            option.copy(soundCapped = soundCapped)
+        val probeFutures = options.map { option ->
+            pool.submit(Callable {
+                if (!probe(option.picture, 0) || !probe(option.sound, 0)) {
+                    return@Callable null
+                }
+                val pictureCapped = option.picture.contentLength > CAP_BYTES &&
+                    !probe(option.picture, CAP_BYTES)
+                if (pictureCapped) return@Callable null
+                val soundCapped = option.sound.contentLength > CAP_BYTES &&
+                    !probe(option.sound, CAP_BYTES)
+                option.copy(soundCapped = soundCapped)
+            })
+        }
+        val playable = probeFutures.mapNotNull { future ->
+            runCatching { future.get(PROBE_DEADLINE_MS, TimeUnit.MILLISECONDS) }
+                .getOrNull()
         }
         if (playable.isEmpty() && options.isNotEmpty()) {
             Log.w(TAG, "${client.name} signedIn=$signedIn $videoId: stream probe refused")
@@ -205,6 +263,7 @@ class DirectVideoResolver(
             .header("X-YouTube-Client-Version", client.context.optString("clientVersion"))
             .header("Origin", ORIGIN)
             .header("Referer", "$ORIGIN/")
+            .header("Accept-Language", "es-419,es;q=0.9")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
         if (visitor.isNotBlank()) builder.header("X-Goog-Visitor-Id", visitor)
         if (signedIn) {
@@ -219,7 +278,7 @@ class DirectVideoResolver(
                 }
             }
         }
-        return http.newCall(builder.build()).execute().use { response ->
+        return fastHttp.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) {
                 Log.w(TAG, "${client.name} player HTTP ${response.code} for $videoId")
                 return@use null
@@ -234,7 +293,7 @@ class DirectVideoResolver(
             .header("User-Agent", stream.userAgent)
             .header("Range", "bytes=$offset-${offset + 1023}")
             .build()
-        http.newCall(request).execute().use { it.code == 200 || it.code == 206 }
+        fastHttp.newCall(request).execute().use { it.code == 200 || it.code == 206 }
     }.getOrDefault(false)
 
     private data class Format(
@@ -244,6 +303,8 @@ class DirectVideoResolver(
         val height: Int,
         val bitrate: Int,
         val contentLength: Long,
+        val audioLanguage: String = "",
+        val audioIsDefault: Boolean = false,
     ) {
         val isVideo get() = mimeType.startsWith("video/")
         val isAvc1 get() = "avc1" in mimeType
@@ -265,6 +326,12 @@ class DirectVideoResolver(
                 height = f.optInt("height"),
                 bitrate = f.optInt("bitrate"),
                 contentLength = f.optString("contentLength").toLongOrNull() ?: 0,
+                audioLanguage = f.optJSONObject("audioTrack")?.let { track ->
+                    track.optString("id").substringBefore('.')
+                        .ifBlank { track.optString("displayName") }
+                }.orEmpty().lowercase(),
+                audioIsDefault = f.optJSONObject("audioTrack")
+                    ?.optBoolean("audioIsDefault") ?: false,
             )
         }
     }
@@ -293,7 +360,16 @@ class DirectVideoResolver(
         val audios = formats.filter { it.mimeType.startsWith("audio/") }
         if (audios.isEmpty()) return null
         val mp4a = audios.filter { "mp4a" in it.mimeType }
-        return (mp4a.ifEmpty { audios }).maxByOrNull { it.bitrate }
+        val pool = mp4a.ifEmpty { audios }
+        // Spanish soundtrack first when the video carries one (the
+        // player context already asks hl=es-419, so the default track
+        // is usually Spanish; this covers multi-audio uploads).
+        val spanish = pool.filter {
+            it.audioLanguage.startsWith("es") || "espa" in it.audioLanguage
+        }
+        val chosen = spanish.ifEmpty { pool.filter { it.audioIsDefault } }
+            .ifEmpty { pool }
+        return chosen.maxByOrNull { it.bitrate }
     }
 
     private fun Format.toStream(client: Client, expiresAtMs: Long) = ResolvedStream(
@@ -333,7 +409,8 @@ class DirectVideoResolver(
         const val WEB_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
         const val DEFAULT_LIFETIME_SECONDS = 6 * 60 * 60L
         const val EXPIRY_MARGIN_MS = 2 * 60 * 1000L
-        const val MAX_CANDIDATES = 6
+        const val RACE_DEADLINE_MS = 9_000L
+        const val PROBE_DEADLINE_MS = 6_000L
         /** Past this offset, PO-token-less audio/low picture answers 403. */
         const val CAP_BYTES = 1024L * 1024
 

@@ -49,6 +49,7 @@ import dev.sfg.orchard.mobile.social.PartyState
 import dev.sfg.orchard.mobile.songlinks.LinkResolution
 import dev.sfg.orchard.mobile.songlinks.SongLinksCoordinator
 import dev.sfg.orchard.mobile.songlinks.SongShareState
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -386,26 +387,29 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
         videoId: String,
     ): List<dev.sfg.orchard.mobile.playback.VideoStreams> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // Provider audio resolves in parallel with the direct
+            // clients: a long video needs it (direct sound is capped),
+            // a Short does not and never waits for it.
+            val providerAudio = kotlinx.coroutines.async {
+                runCatching { graph.streams.resolve(videoId) }.getOrNull()
+            }
             val direct = runCatching { graph.directVideo.candidates(videoId) }
                 .getOrDefault(emptyList())
-            // Long videos: direct 720p picture serves sequential ranges,
-            // but direct audio is refused past ~1 MB without a PO token
-            // (a Short's whole soundtrack fits under that cap, which is
-            // why Shorts played). Pair the direct picture with the
-            // provider's PO-token audio, the same route songs use.
             val combined = direct.firstOrNull { it.soundCapped }?.let { capped ->
-                runCatching {
-                    val audio = graph.streams.resolve(videoId)
+                providerAudio.await()?.let { audio ->
                     dev.sfg.orchard.mobile.playback.VideoStreams(
                         picture = capped.picture,
                         sound = audio,
                         height = capped.height,
                         heights = capped.heights,
+                        source = "${capped.source} + audio proveedor",
                     )
-                }.getOrNull()
+                }
             }
+            if (combined == null) providerAudio.cancel()
             val providerVideo = if (combined == null && direct.none { !it.soundCapped }) {
                 runCatching { graph.streams.resolveVideo(videoId, 720) }.getOrNull()
+                    ?.copy(source = "proveedor 720p")
             } else {
                 null
             }

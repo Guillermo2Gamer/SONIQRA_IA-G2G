@@ -263,6 +263,7 @@ class YouTubeNormalClient(
                     .header("X-YouTube-Client-Version", "2.20241201.00.00")
                     .header("Origin", ORIGIN)
                     .header("Referer", "$ORIGIN/")
+                    .header("Accept-Language", "es-419,es;q=0.9")
                     .post(body.toString().toRequestBody("application/json".toMediaType()))
                 session()?.let { s ->
                     if (s.cookie.isNotBlank()) {

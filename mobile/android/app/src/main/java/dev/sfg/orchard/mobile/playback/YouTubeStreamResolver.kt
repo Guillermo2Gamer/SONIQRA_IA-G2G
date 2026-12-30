@@ -73,6 +73,8 @@ data class VideoStreams(
     val heights: List<Int>,
     /** Sound file is refused past ~1 MB without a PO token (long videos). */
     val soundCapped: Boolean = false,
+    /** Short origin label shown in the failure diagnostic, e.g. "IOS 720p". */
+    val source: String = "",
 )
 
 data class VideoQuality(val videoId: String, val height: Int, val heights: List<Int>)
