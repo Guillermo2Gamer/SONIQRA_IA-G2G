@@ -96,9 +96,15 @@ internal class PlaybackRecovery(
             Log.e(TAG, "Playback failed after authenticated HLS fallback", error)
             return
         }
-        // Resolution failed outright. Retrying on its own only extends the spinner; an
-        // explicit Play tap makes a fresh attempt.
+        // Resolution failed outright. The HLS manifest skips the audio-version
+        // matching that can refuse a song, so it is the last route before giving up.
         if (resolvedStream == null) {
+            if (!isAppleMusicId(sourceId) && !isUnrecoverable(error)) {
+                Log.w(TAG, "Stream resolution failed; falling back to HLS", error)
+                replace(player, MediaItemMapper.asAuthenticatedHlsFallback(failedItem),
+                    player.currentPosition.coerceAtLeast(0), play = true)
+                return
+            }
             Log.e(TAG, "Playback stopped after stream resolution exhausted its fallbacks", error)
             return
         }

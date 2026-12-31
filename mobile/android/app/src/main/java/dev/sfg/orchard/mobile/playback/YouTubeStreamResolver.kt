@@ -358,14 +358,21 @@ class YouTubeStreamResolver(
     }
 }
 
-/** What `playback.*` needs to know about a queue entry. */
+/**
+ * What `playback.*` needs to know about a queue entry.
+ *
+ * A song row whose id is the official music video (OMV/UGC) is still a song here:
+ * the provider first looks for the album audio, and when none matches it must play
+ * that video's own soundtrack instead of refusing it for differing from the album
+ * duration by more than five seconds, which left most songs silent.
+ */
 private fun Track.providerJson(): JSONObject = JSONObject()
     .put("id", id)
-    .put("type", if (isVideoUpload) "video" else "track")
+    .put("type", "track")
     .put("title", title)
     .put("artist", artist)
     .put("album", album)
-    .put("musicVideoType", musicVideoType)
+    .put("musicVideoType", if (isAudioOnly) musicVideoType else "")
     .put("explicit", explicit)
     .put("isUpload", isUpload)
     .apply { if (durationMs > 0) put("durationSeconds", durationMs / 1000.0) }
