@@ -548,12 +548,17 @@ private const val TOUCH_JS = """
     var dy = t[0].clientY - t[1].clientY;
     return Math.sqrt(dx*dx + dy*dy);
   }
-  var pinching = false;
+  var pinching = false, pendingTap = 0, tapStartX = 0, tapStartY = 0;
   document.addEventListener('touchstart', function(e){
     style();
+    if (e.touches.length === 1) {
+      tapStartX = e.touches[0].clientX;
+      tapStartY = e.touches[0].clientY;
+    }
     if (e.touches.length === 2) {
       pinchStart = dist(e.touches); scaleStart = scale;
       pinching = true; lastTap = 0;
+      if (pendingTap) { clearTimeout(pendingTap); pendingTap = 0; }
     }
   }, {passive:true});
   document.addEventListener('touchcancel', function(){
@@ -569,6 +574,21 @@ private const val TOUCH_JS = """
     }
   }, {passive:false});
   var lastTap = 0, lastX = 0;
+  // One tap pauses/plays (20050). The toggle waits out the
+  // double-tap window so a second tap still seeks/stretches
+  // instead of pausing; the native pause button keeps working
+  // on its own and the pause watcher below keeps it paused.
+  function togglePlay(){
+    var v = visibleVideo();
+    if (!v) return;
+    if (v.paused) {
+      window.__soniqraUserPaused = false;
+      var pr = v.play(); if (pr) pr.catch(function(){});
+    } else {
+      window.__soniqraUserPaused = true;
+      v.pause();
+    }
+  }
   document.addEventListener('touchend', function(e){
     // Releasing a pinch is not a tap: never seek/stretch from it.
     if (pinching) {
@@ -578,6 +598,9 @@ private const val TOUCH_JS = """
     if (window.__soniqraInAd) return;
     var t = e.changedTouches[0];
     if (!t) return;
+    // A scroll/drag release is not a tap: never pause from it.
+    if (Math.abs(t.clientX - tapStartX) > 14 ||
+        Math.abs(t.clientY - tapStartY) > 14) { lastTap = 0; return; }
     var el = document.elementFromPoint(t.clientX, t.clientY);
     if (!el) return;
     // Progress bar: tap or release after drag seeks there.
@@ -599,6 +622,7 @@ private const val TOUCH_JS = """
     var now = Date.now();
     if (now - lastTap < 320 && Math.abs(t.clientX - lastX) < 90) {
       lastTap = 0;
+      if (pendingTap) { clearTimeout(pendingTap); pendingTap = 0; }
       if (!v) return;
       var third = window.innerWidth / 3;
       if (t.clientX < third) v.currentTime = Math.max(0, v.currentTime - 10);
@@ -606,6 +630,10 @@ private const val TOUCH_JS = """
       else { stretch = !stretch; if (!stretch) scale = 1; apply(); }
     } else {
       lastTap = now; lastX = t.clientX;
+      if (pendingTap) clearTimeout(pendingTap);
+      pendingTap = setTimeout(function(){
+        pendingTap = 0; lastTap = 0; togglePlay();
+      }, 320);
     }
   }, {passive:true});
   style();
@@ -667,6 +695,20 @@ private const val FILL_AND_UNMUTE_JS = """
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
     if (unmute) unmute.click();
     document.querySelectorAll('video').forEach(function(v){
+      if (!v.__soniqraPauseWatch) {
+        v.__soniqraPauseWatch = 1;
+        v.addEventListener('playing', function(){
+          window.__soniqraWasPlaying = 1;
+          window.__soniqraUserPaused = false;
+        });
+        v.addEventListener('pause', function(){
+          // Pausing after real playback is the user's pause:
+          // autoplay help must never undo it (20050: the native
+          // pause button resumed instantly inside 20 s).
+          if (window.__soniqraWasPlaying && !window.__soniqraInAd &&
+              !v.ended) window.__soniqraUserPaused = true;
+        });
+      }
       if (window.__soniqraInAd) return;
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
@@ -714,6 +756,20 @@ private const val UNMUTE_ONLY_JS = """
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
     if (unmute) unmute.click();
     document.querySelectorAll('video').forEach(function(v){
+      if (!v.__soniqraPauseWatch) {
+        v.__soniqraPauseWatch = 1;
+        v.addEventListener('playing', function(){
+          window.__soniqraWasPlaying = 1;
+          window.__soniqraUserPaused = false;
+        });
+        v.addEventListener('pause', function(){
+          // Pausing after real playback is the user's pause:
+          // autoplay help must never undo it (20050: the native
+          // pause button resumed instantly inside 20 s).
+          if (window.__soniqraWasPlaying && !window.__soniqraInAd &&
+              !v.ended) window.__soniqraUserPaused = true;
+        });
+      }
       if (window.__soniqraInAd) return;
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
