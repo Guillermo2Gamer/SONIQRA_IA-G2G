@@ -61,8 +61,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -92,16 +95,31 @@ fun SoniqraSidebar(
     miniPlayer: @Composable () -> Unit,
 ) {
     val filter = dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current
+    val accent = dev.sfg.orchard.mobile.ui.theme.LocalAccent.current
     Column(
         modifier = modifier
             .width(248.dp)
             .fillMaxHeight()
+            // Accent-tinted glass painted before the cutout inset padding, so
+            // the panel itself runs edge to edge under the notch with no black
+            // strip; only the rows step aside for the camera.
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF101018).copy(alpha = 0.94f), Color(0xFF101018).copy(alpha = 0.82f)),
+                    listOf(
+                        lerp(Color(0xFF16101F), accent, 0.38f).copy(alpha = 0.97f),
+                        lerp(Color(0xFF12101A), accent, 0.20f).copy(alpha = 0.90f),
+                    ),
                 ),
                 RectangleShape,
             )
+            .drawBehind {
+                drawLine(
+                    color = accent.copy(alpha = 0.55f),
+                    start = Offset(size.width - 1f, 0f),
+                    end = Offset(size.width - 1f, size.height),
+                    strokeWidth = 2f,
+                )
+            }
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
             .padding(start = 14.dp, end = 10.dp, top = 52.dp, bottom = 8.dp)
             .selectableGroup(),
