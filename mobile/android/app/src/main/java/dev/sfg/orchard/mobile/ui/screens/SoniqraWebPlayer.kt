@@ -331,6 +331,7 @@ internal object SoniqraWebWarm {
         val view = parked ?: create(context)
         parked = null
         (view.parent as? android.view.ViewGroup)?.removeView(view)
+        view.onResume()
         return view
     }
 
@@ -340,6 +341,10 @@ internal object SoniqraWebWarm {
             null,
         )
         (view.parent as? android.view.ViewGroup)?.removeView(view)
+        // A parked page keeps its JS timers and decoder warm; pausing
+        // the view stops that background work from stealing frames
+        // from the rest of the app while it waits for the next video.
+        view.onPause()
         if (parked == null) parked = view else view.destroy()
     }
 
@@ -371,6 +376,11 @@ internal object SoniqraWebWarm {
             // Hardware surface: software rendering showed sound with
             // a black picture on Guille's phone.
             setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                setRendererPriorityPolicy(
+                    WebView.RENDERER_PRIORITY_IMPORTANT, true,
+                )
+            }
         }
 }
 
@@ -452,7 +462,7 @@ private const val AD_SKIP_JS = """
     }
   }
   fix();
-  setInterval(fix, 250);
+  setInterval(fix, 400);
 })();
 """
 
@@ -544,7 +554,6 @@ private const val TOUCH_JS = """
     }
   }, {passive:true});
   style();
-  setInterval(style, 1200);
 })();
 """
 
@@ -602,7 +611,12 @@ private const val FILL_AND_UNMUTE_JS = """
     });
   }
   fix();
-  setInterval(fix, 350);
+  // Fast only while the player is starting; after that a slow safety
+  // pass is enough and the page stops competing with the video.
+  (function loop(){
+    fix();
+    setTimeout(loop, Date.now() - startedAt < 20000 ? 350 : 1500);
+  })();
 })();
 """
 
@@ -635,7 +649,7 @@ private const val UNMUTE_ONLY_JS = """
     });
   }
   fix();
-  setInterval(fix, 900);
+  setInterval(fix, 1500);
 })();
 """
 

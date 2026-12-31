@@ -106,7 +106,7 @@ fun RemoteArtwork(
 
 private fun artworkRequest(context: android.content.Context, url: String): ImageRequest = ImageRequest.Builder(context)
     .data(url)
-    .crossfade(380)
+    .crossfade(160)
     .build()
 
 

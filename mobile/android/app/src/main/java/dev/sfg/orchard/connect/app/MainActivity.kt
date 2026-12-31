@@ -59,6 +59,26 @@ class MainActivity : FragmentActivity() {
                 if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         hideSystemStatusBar()
+        // Ask for the panel's highest refresh rate at the current
+        // resolution so scroll and animations can use every hertz
+        // the phone offers instead of settling at 60.
+        if (Build.VERSION.SDK_INT >= 30) {
+            runCatching {
+                val modes = display?.supportedModes.orEmpty()
+                val current = display?.mode
+                val best = modes
+                    .filter { current == null ||
+                        (it.physicalWidth == current.physicalWidth &&
+                            it.physicalHeight == current.physicalHeight) }
+                    .maxByOrNull { it.refreshRate }
+                if (best != null) {
+                    val attrs = window.attributes
+                    attrs.preferredDisplayModeId = best.modeId
+                    attrs.preferredRefreshRate = best.refreshRate
+                    window.attributes = attrs
+                }
+            }
+        }
         runCatching {
             com.google.android.gms.cast.framework.CastContext.getSharedInstance(this)
         }

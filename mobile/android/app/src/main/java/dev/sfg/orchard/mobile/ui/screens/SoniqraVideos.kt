@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1008,14 +1009,13 @@ private fun VideoGrid(
     showPlayerInline: Boolean = true,
     onPlay: (CatalogItem.Song) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize(
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = 0.9f, stiffness = 380f,
-        ),
-    )) {
+    // No animateContentSize on the whole grid: animating its layout
+    // on every feed/player change made scroll fight the animation.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = when { maxWidth >= 980.dp -> 5; maxWidth >= 680.dp -> 4; maxWidth >= 500.dp -> 3; else -> 2 }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            videos.chunked(columns).forEach { rowItems ->
+            videos.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+              key(rowIndex.toString() + "_" + (rowItems.firstOrNull()?.let { videoEmbedId(it) } ?: "row")) {
                 // The player opens right above the tapped video, in place:
                 // nothing above it moves, so the scroll position stays.
                 val playingHere = if (showPlayerInline) {
@@ -1035,6 +1035,7 @@ private fun VideoGrid(
                     }
                     repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
+              }
             }
         }
     }
@@ -1062,7 +1063,7 @@ private fun VideoCard(
             .padding(4.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
-            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 12, pixels = 720)
+            ArtworkTile(item.artworkUrl, item.title, Modifier.fillMaxSize(), 12, pixels = 480)
             Box(
                 Modifier
                     .align(Alignment.Center)
