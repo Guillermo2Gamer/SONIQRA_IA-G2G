@@ -219,17 +219,45 @@ internal fun YouTubeWebPlayer(
                             return false
                         }
 
+                        // Ad requests never load: known ad hosts and
+                        // YouTube's own ad endpoints get an empty reply.
+                        // The video itself comes from googlevideo, which
+                        // is never touched, so playback stays visible.
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                        ): android.webkit.WebResourceResponse? {
+                            val url = request?.url?.toString().orEmpty()
+                            val host = request?.url?.host.orEmpty()
+                            val isAd = host.contains("doubleclick") ||
+                                host.contains("googlesyndication") ||
+                                host.contains("googleadservices") ||
+                                host.contains("googleads") ||
+                                url.contains("/pagead/") ||
+                                url.contains("/api/stats/ads") ||
+                                url.contains("/get_midroll_") ||
+                                url.contains("youtube.com/ptracking")
+                            return if (isAd) {
+                                android.webkit.WebResourceResponse(
+                                    "text/plain", "utf-8",
+                                    java.io.ByteArrayInputStream(ByteArray(0)),
+                                )
+                            } else null
+                        }
+
                         override fun onPageStarted(
                             view: WebView?,
                             url: String?,
                             favicon: android.graphics.Bitmap?,
                         ) {
+                            view?.evaluateJavascript(AD_SKIP_JS, null)
                             view?.evaluateJavascript(
                                 if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null,
                             )
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
+                            view?.evaluateJavascript(AD_SKIP_JS, null)
                             view?.evaluateJavascript(
                                 if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null,
                             )
@@ -359,6 +387,69 @@ private fun WebView.loadWatchPage(videoId: String, shorts: Boolean) {
     )
 }
 
+// Ads (20044): Guille saw pre/mid-roll ads in the native player.
+// Three layers, none of which touches the real video: ad requests
+// are blocked in shouldInterceptRequest above; sponsored cards and
+// overlays are hidden by CSS; and if an ad still plays, this script
+// clicks "Omitir anuncio" the moment it appears, otherwise mutes it,
+// speeds it to 16x and seeks to its end, then restores sound and
+// normal speed for the real video. Detection uses the player's own
+// ad-showing/ad-interrupting classes, so normal playback (including
+// the visible picture fixed in 20041) is never seeked or muted.
+private const val AD_SKIP_JS = """
+(function(){
+  if (window.__soniqraAdSkip) return;
+  window.__soniqraAdSkip = 1;
+  function style(){
+    if (!document.head || document.getElementById('soniqra-noads')) return;
+    var css = document.createElement('style');
+    css.id = 'soniqra-noads';
+    css.textContent =
+      '.ytp-ad-overlay-container,.ytp-ad-player-overlay,' +
+      '.ytp-ad-player-overlay-layout,.ytp-ad-image-overlay,' +
+      'ytm-companion-ad-renderer,ytm-promoted-sparkles-web-renderer,' +
+      'ytm-promoted-video-renderer,ytm-ad-slot-renderer,' +
+      'ytm-statement-banner-renderer,.ytp-ad-module,' +
+      'ytm-rich-item-renderer:has(ytm-ad-slot-renderer)' +
+      '{display:none!important}';
+    document.head.appendChild(css);
+  }
+  function fix(){
+    style();
+    var close = document.querySelector(
+      '.ytp-ad-overlay-close-button,.ytp-ad-overlay-close-container');
+    if (close) close.click();
+    var skip = document.querySelector(
+      '.ytp-skip-ad-button,.ytp-ad-skip-button,' +
+      '.ytp-ad-skip-button-modern,.ytp-skip-ad-button__text,' +
+      'button[aria-label*="Omitir anuncio" i],' +
+      'button[aria-label*="Skip ad" i]');
+    if (skip) skip.click();
+    var player = document.querySelector('.html5-video-player');
+    var ad = !!(player && (player.classList.contains('ad-showing') ||
+      player.classList.contains('ad-interrupting'))) || !!skip;
+    var v = document.querySelector('video');
+    if (!v) return;
+    if (ad) {
+      window.__soniqraInAd = 1;
+      v.muted = true;
+      try { v.playbackRate = 16; } catch (e) {}
+      if (isFinite(v.duration) && v.duration > 0 &&
+          v.currentTime < v.duration - 0.05) {
+        try { v.currentTime = v.duration; } catch (e) {}
+      }
+    } else if (window.__soniqraInAd) {
+      window.__soniqraInAd = 0;
+      try { v.playbackRate = 1; } catch (e) {}
+      v.muted = false;
+      if (v.volume < 1) v.volume = 1;
+    }
+  }
+  fix();
+  setInterval(fix, 250);
+})();
+"""
+
 // CSS-only cleanup plus unmute/play. Never hide siblings or pin the
 // player: 20037 did that and the picture went black while the sound
 // kept playing. Runs on an interval because the page builds the
@@ -398,6 +489,7 @@ private const val FILL_AND_UNMUTE_JS = """
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
     if (unmute) unmute.click();
     document.querySelectorAll('video').forEach(function(v){
+      if (window.__soniqraInAd) return;
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
       if (v.hasAttribute('poster')) v.removeAttribute('poster');
@@ -436,6 +528,7 @@ private const val UNMUTE_ONLY_JS = """
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
     if (unmute) unmute.click();
     document.querySelectorAll('video').forEach(function(v){
+      if (window.__soniqraInAd) return;
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
       if (v.paused && !window.__soniqraUserPaused) {
