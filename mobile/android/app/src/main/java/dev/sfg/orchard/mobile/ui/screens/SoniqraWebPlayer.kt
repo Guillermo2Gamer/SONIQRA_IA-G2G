@@ -744,6 +744,20 @@ private const val UNMUTE_ONLY_JS = """
 (function(){
   if (window.__soniqraUnmute) return;
   window.__soniqraUnmute = 1;
+  // The Short on screen is the one whose centre is closest to the
+  // viewport centre. Only that one may sound: playing every <video>
+  // (20051) kept the previous Short audible after stepping down, and
+  // the new one arrived paused (Guille, 20052 list).
+  window.__soniqraVisibleVideo = function(){
+    var best = null, bestDist = 1e9;
+    document.querySelectorAll('video').forEach(function(v){
+      var r = v.getBoundingClientRect();
+      if (r.height < 40) return;
+      var d = Math.abs((r.top + r.bottom) / 2 - window.innerHeight / 2);
+      if (d < bestDist) { bestDist = d; best = v; }
+    });
+    return best;
+  };
   function fix(){
     if (document.head && !document.getElementById('soniqra-nopivot')) {
       var css = document.createElement('style');
@@ -755,22 +769,30 @@ private const val UNMUTE_ONLY_JS = """
       '.ytp-unmute, button[aria-label*="Activar sonido" i], ' +
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
     if (unmute) unmute.click();
+    var visible = window.__soniqraVisibleVideo();
     document.querySelectorAll('video').forEach(function(v){
       if (!v.__soniqraPauseWatch) {
         v.__soniqraPauseWatch = 1;
         v.addEventListener('playing', function(){
           window.__soniqraWasPlaying = 1;
-          window.__soniqraUserPaused = false;
+          if (v === window.__soniqraVisibleVideo()) {
+            window.__soniqraUserPaused = false;
+          }
         });
         v.addEventListener('pause', function(){
-          // Pausing after real playback is the user's pause:
-          // autoplay help must never undo it (20050: the native
-          // pause button resumed instantly inside 20 s).
+          // Only the visible Short's pause is the user's pause;
+          // off-screen ones are paused by us / by the feed itself.
           if (window.__soniqraWasPlaying && !window.__soniqraInAd &&
-              !v.ended) window.__soniqraUserPaused = true;
+              !v.ended && v === window.__soniqraVisibleVideo()) {
+            window.__soniqraUserPaused = true;
+          }
         });
       }
       if (window.__soniqraInAd) return;
+      if (v !== visible) {
+        if (!v.paused) v.pause();
+        return;
+      }
       if (v.muted) v.muted = false;
       if (v.volume < 1) v.volume = 1;
       if (v.paused && !window.__soniqraUserPaused) {
@@ -779,7 +801,7 @@ private const val UNMUTE_ONLY_JS = """
     });
   }
   fix();
-  setInterval(fix, 1500);
+  setInterval(fix, 700);
 })();
 """
 
@@ -813,6 +835,9 @@ private const val SHORTS_STEP_JS = """
 (function(){
   var dir = %DIR%;
   window.__soniqraUserPaused = false;
+  // Pause the outgoing Short before moving: it must not keep
+  // sounding under the next one (20052).
+  document.querySelectorAll('video').forEach(function(v){ v.pause(); });
   var v = document.querySelector('video');
   var el = v;
   while (el && el !== document.body) {
@@ -827,12 +852,34 @@ private const val SHORTS_STEP_JS = """
     document.dispatchEvent(new KeyboardEvent('keydown',
       {key: dir > 0 ? 'ArrowDown' : 'ArrowUp', bubbles: true}));
   }
+  // Once the scroll lands, play the Short now on screen (and only
+  // that one); retry a few times while the feed settles/loads.
+  var tries = 0;
+  (function playVisible(){
+    tries++;
+    var visible = window.__soniqraVisibleVideo
+      ? window.__soniqraVisibleVideo() : null;
+    document.querySelectorAll('video').forEach(function(x){
+      if (x !== visible && !x.paused) x.pause();
+    });
+    if (visible) {
+      visible.muted = false;
+      if (visible.volume < 1) visible.volume = 1;
+      if (visible.paused) {
+        var pr = visible.play(); if (pr) pr.catch(function(){});
+      }
+      if (!visible.paused) return;
+    }
+    if (tries < 8) setTimeout(playVisible, 300);
+  })();
 })();
 """
 
 private const val SHORTS_TOGGLE_JS = """
 (function(){
-  var v = document.querySelector('video');
+  var v = window.__soniqraVisibleVideo
+    ? window.__soniqraVisibleVideo()
+    : document.querySelector('video');
   if (!v) return;
   if (v.paused) {
     window.__soniqraUserPaused = false;

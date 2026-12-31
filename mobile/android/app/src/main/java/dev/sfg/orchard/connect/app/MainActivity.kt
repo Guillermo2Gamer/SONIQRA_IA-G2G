@@ -92,6 +92,25 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // Background video (20052): leaving/minimising while a SONIQRA video
+    // plays drops into picture-in-picture instead of pausing it, so the
+    // picture and sound keep going over other apps. Music already has
+    // its own foreground service; this is only the video player.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= 26 &&
+            dev.sfg.orchard.mobile.ui.screens.soniqraVideoPlaying()
+        ) {
+            runCatching {
+                enterPictureInPictureMode(
+                    android.app.PictureInPictureParams.Builder()
+                        .setAspectRatio(android.util.Rational(16, 9))
+                        .build(),
+                )
+            }
+        }
+    }
+
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         // Left stick / hat in Shorts: previous/next Short. The handler is
         // only registered while the Shorts layer is on screen.

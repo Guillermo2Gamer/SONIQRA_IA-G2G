@@ -402,6 +402,34 @@ class YouTubeNormalClient(
         return duration
     }
 
+    /**
+     * Channel identity (id + avatar) behind one video card, for the
+     * Suscripciones avatar row (20052). videoRenderer carries it in the
+     * byline runs / channel thumbnail; lockupViewModel in the metadata
+     * avatar + command runs. Blank when the payload omits it: the UI
+     * then filters by channel name instead of opening the channel.
+     */
+    private fun channelIdentity(node: JSONObject?): Pair<String, String> {
+        var id = ""
+        var avatar = ""
+        walk(node) { obj ->
+            if (id.isBlank()) {
+                val browseId = obj.optJSONObject("browseEndpoint")
+                    ?.optString("browseId").orEmpty()
+                if (browseId.startsWith("UC")) id = browseId
+            }
+            if (avatar.isBlank()) {
+                val thumb = obj.optJSONObject("channelThumbnailWithLinkRenderer")
+                    ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                    ?: obj.optJSONObject("decoratedAvatarViewModel")
+                        ?.optJSONObject("avatar")?.optJSONObject("avatarViewModel")
+                        ?.optJSONObject("image")?.optJSONArray("sources")
+                if (thumb != null) avatar = bestThumb(thumb)
+            }
+        }
+        return id to avatar
+    }
+
     private fun parseVideo(renderer: JSONObject): CatalogItem? {
         val id = renderer.optString("videoId")
         if (id.isBlank()) return null
@@ -410,11 +438,16 @@ class YouTubeNormalClient(
         val channel = textOf(renderer, "ownerText", "shortBylineText", "longBylineText")
         val thumb = bestThumb(renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
             .ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+        val (channelId, channelAvatar) = channelIdentity(renderer)
         return CatalogItem.Song(
             Track(
                 id = id,
                 title = title,
                 artist = channel,
+                artistId = channelId,
+                artists = if (channel.isBlank()) emptyList() else listOf(
+                    Artist(id = channelId, name = channel, artworkUrl = channelAvatar),
+                ),
                 artworkUrl = thumb,
                 musicVideoType = MUSIC_VIDEO_TYPE_UGC,
                 musicVideoId = id,
@@ -461,11 +494,16 @@ class YouTubeNormalClient(
         val sources = lockup.optJSONObject("contentImage")
             ?.optJSONObject("thumbnailViewModel")?.optJSONObject("image")?.optJSONArray("sources")
         val thumb = bestThumb(sources).ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+        val (channelId, channelAvatar) = channelIdentity(metadata)
         return CatalogItem.Song(
             Track(
                 id = id,
                 title = title,
                 artist = channel,
+                artistId = channelId,
+                artists = if (channel.isBlank()) emptyList() else listOf(
+                    Artist(id = channelId, name = channel, artworkUrl = channelAvatar),
+                ),
                 artworkUrl = thumb,
                 musicVideoType = MUSIC_VIDEO_TYPE_UGC,
                 musicVideoId = id,

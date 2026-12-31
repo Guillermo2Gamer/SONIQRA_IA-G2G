@@ -241,7 +241,46 @@ fun OrchardApp(viewModel: OrchardViewModel) {
         dev.sfg.orchard.mobile.model.LocalMaxActive provides maxActive,
         dev.sfg.orchard.mobile.model.LocalQobuzAlbumQuality provides albumQualityLoader,
     ) {
+        // Gamepad shortcuts, labelled by the tiny hint bar: LB/RB switch
+        // tabs, Y opens search, X play/pause, B goes back. D-pad + A are
+        // the normal Compose focus/click path.
+        val gamepadKeys = Modifier.onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown || chromeHidden) {
+                false
+            } else {
+                val tabs = listOf(Routes.HOME, Routes.LIBRARY, Routes.CREATE, Routes.SETTINGS)
+                when (event.key) {
+                    // While a video plays, LB/RB seek and X/Y are the
+                    // player's (comments/channel): never steal them.
+                    Key.ButtonL1, Key.ButtonR1 -> if (
+                        dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.playingId.value != null
+                    ) false else {
+                        val step = if (event.key == Key.ButtonR1) 1 else -1
+                        val index = tabs.indexOf(route).coerceAtLeast(0)
+                        selectTopLevel(tabs[(index + step + tabs.size) % tabs.size])
+                        true
+                    }
+                    // In Shorts, X/Y/B belong to the Short (comments,
+                    // channel, back); the Shorts layer handles them.
+                    Key.ButtonY -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive() || dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.playingId.value != null) false else { searchOpen = true; true }
+                    Key.ButtonX -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive() || dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.playingId.value != null) false else { viewModel.togglePlayback(); true }
+                    Key.ButtonB -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else when {
+                        dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.keyboardOpen.value -> {
+                            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.keyboardOpen.value = false; true
+                        }
+                        searchOpen -> { searchOpen = false; true }
+                        playerOpen -> { playerOpen = false; true }
+                        devicesOpen -> { devicesOpen = false; true }
+                        // B never leaves the app: at the root it just
+                        // stays (or returns Home) and consumes the key.
+                        else -> { if (!navController.popBackStack()) navController.openTopLevel(Routes.HOME); true }
+                    }
+                    else -> false
+                }
+            }
+        }
         Scaffold(
+            modifier = gamepadKeys,
             // Transparent so the artwork wash below shows through every screen.
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -318,41 +357,7 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 )
             }
 
-            // Gamepad shortcuts, labelled by the tiny hint bar: LB/RB switch
-            // tabs, Y opens search, X play/pause, B goes back. D-pad + A are
-            // the normal Compose focus/click path.
-            val gamepadKeys = Modifier.onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || chromeHidden) {
-                    false
-                } else {
-                    val tabs = listOf(Routes.HOME, Routes.LIBRARY, Routes.CREATE, Routes.SETTINGS)
-                    when (event.key) {
-                        Key.ButtonL1, Key.ButtonR1 -> {
-                            val step = if (event.key == Key.ButtonR1) 1 else -1
-                            val index = tabs.indexOf(route).coerceAtLeast(0)
-                            selectTopLevel(tabs[(index + step + tabs.size) % tabs.size])
-                            true
-                        }
-                        // In Shorts, X/Y/B belong to the Short (comments,
-                        // channel, back); the Shorts layer handles them.
-                        Key.ButtonY -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else { searchOpen = true; true }
-                        Key.ButtonX -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else { viewModel.togglePlayback(); true }
-                        Key.ButtonB -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else when {
-                            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.keyboardOpen.value -> {
-                                dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.keyboardOpen.value = false; true
-                            }
-                            searchOpen -> { searchOpen = false; true }
-                            playerOpen -> { playerOpen = false; true }
-                            devicesOpen -> { devicesOpen = false; true }
-                            // B never leaves the app: at the root it just
-                            // stays (or returns Home) and consumes the key.
-                            else -> { if (!navController.popBackStack()) navController.openTopLevel(Routes.HOME); true }
-                        }
-                        else -> false
-                    }
-                }
-            }
-            Box(Modifier.fillMaxSize().then(gamepadKeys)) {
+            Box(Modifier.fillMaxSize()) {
                 // One single top pill: status (clock / Wi-Fi / battery) with the
                 // mini island integrated at its right in portrait — never two
                 // pills stacked, so the island cannot cover the status. The

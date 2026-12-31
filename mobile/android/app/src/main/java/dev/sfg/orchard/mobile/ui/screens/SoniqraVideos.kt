@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -48,7 +49,16 @@ import androidx.compose.material3.TextFieldDefaults
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -112,7 +122,15 @@ internal object SoniqraVideoState {
     val lastTab = mutableStateOf(-1)
     /** Internal gamepad keyboard for video search (no system keyboard). */
     val keyboardOpen = mutableStateOf(false)
+    /** Suscripciones avatar row fallback filter (channel name) when the
+     *  payload carried no channel id to open the channel for real. */
+    val channelFilter = mutableStateOf<String?>(null)
 }
+
+/** True while the SONIQRA video player is really playing (PiP gate). */
+internal fun soniqraVideoPlaying(): Boolean =
+    SoniqraPlayerState.player?.let { it.playWhenReady && it.playbackState != androidx.media3.common.Player.STATE_ENDED } == true &&
+        SoniqraVideoState.playingId.value != null
 
 /**
  * YouTube space, separate from YouTube Music. The single "YouTube" title and
@@ -173,6 +191,7 @@ internal fun SoniqraVideosSpace(
             searched = null
             channels = emptyList()
             query = ""
+            SoniqraVideoState.channelFilter.value = null
         }
     }
     // Shorts (2), Crear (3) and Cuenta/Historial/Biblioteca (4) load lazily
@@ -328,6 +347,76 @@ internal fun SoniqraVideosSpace(
                 }
             }
         } else {
+        // Suscripciones avatar row (20052), like normal YouTube: the
+        // subscribed channels as a sliding row of avatars above the
+        // search bar and "Mas relevantes". Derived from the feed's own
+        // videos (channel id + avatar parsed per card); tapping one
+        // opens its channel, or filters by name when no id came.
+        val subscribedChannels = if (videoTab == 1 && searched == null) {
+            subscriptionVideos
+                .filter { it.track.artist.isNotBlank() }
+                .distinctBy { it.track.artistId.ifBlank { it.track.artist } }
+                .map { item ->
+                    CatalogItem.Performer(
+                        Artist(
+                            id = item.track.artistId,
+                            name = item.track.artist,
+                            artworkUrl = item.track.artists.firstOrNull()?.artworkUrl.orEmpty(),
+                        ),
+                    )
+                }
+        } else {
+            emptyList()
+        }
+        if (subscribedChannels.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                subscribedChannels.forEach { channel ->
+                    Column(
+                        Modifier.width(64.dp)
+                            .soniqraFocus(RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (channel.artist.id.isNotBlank()) {
+                                    SoniqraVideoState.channelFilter.value = null
+                                    enterChannel(channel)
+                                } else {
+                                    SoniqraVideoState.channelFilter.value =
+                                        if (SoniqraVideoState.channelFilter.value == channel.title) {
+                                            null
+                                        } else {
+                                            channel.title
+                                        }
+                                }
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        ArtworkTile(
+                            channel.artworkUrl, channel.title,
+                            Modifier.size(52.dp).clip(CircleShape), 999,
+                        )
+                        Text(
+                            channel.title, color = CanopyColors.Text, fontSize = 11.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+        val compactSearch = videoTab == 1
+        val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        fun closeKeyboard() {
+            SoniqraVideoState.keyboardOpen.value = false
+            // Focus returns to the search field so D-pad keeps moving
+            // from where Guille was instead of getting lost (20052).
+            scope.launch {
+                kotlinx.coroutines.delay(60)
+                runCatching { searchFocus.requestFocus() }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
             OutlinedTextField(
@@ -335,10 +424,25 @@ internal fun SoniqraVideosSpace(
                 onValueChange = { query = it },
                 // Internal keyboard only: the system keyboard trapped the
                 // gamepad and B left the app. Tapping / A opens ours below.
+                // The field itself never takes focus (20052): focus sat
+                // inside the read-only field and D-pad could not leave it
+                // to anywhere. The overlay below owns focus instead.
                 readOnly = true,
-                placeholder = { Text(tr("Buscar canales o videos", "Search channels or videos"), color = CanopyColors.MutedStrong) },
+                placeholder = {
+                    Text(
+                        tr("Buscar canales o videos", "Search channels or videos"),
+                        color = CanopyColors.MutedStrong,
+                        fontSize = if (compactSearch) 13.sp else 15.sp,
+                        maxLines = 1,
+                    )
+                },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = if (compactSearch) 13.sp else 15.sp,
+                ),
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (compactSearch) Modifier.height(48.dp) else Modifier)
+                    .focusProperties { canFocus = false },
                 shape = RoundedCornerShape(999.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.White.copy(alpha = 0.08f),
@@ -351,7 +455,23 @@ internal fun SoniqraVideosSpace(
             )
             Box(
                 Modifier.matchParentSize()
+                    .focusRequester(searchFocus)
                     .soniqraFocus(RoundedCornerShape(999.dp))
+                    .onPreviewKeyEvent { event ->
+                        // A / centre / Enter opens the internal keyboard
+                        // and focus jumps to its first key; D-pad passes
+                        // through so the field is never a trap.
+                        if (event.type == KeyEventType.KeyDown &&
+                            (event.key == Key.ButtonA ||
+                                event.key == Key.DirectionCenter ||
+                                event.key == Key.Enter)
+                        ) {
+                            SoniqraVideoState.keyboardOpen.value = true
+                            true
+                        } else {
+                            false
+                        }
+                    }
                     .clickable { SoniqraVideoState.keyboardOpen.value = true },
             )
             }
@@ -359,19 +479,116 @@ internal fun SoniqraVideosSpace(
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(LocalAccent.current)
                     .soniqraFocus(RoundedCornerShape(999.dp))
                     .clickable { runSearch(query) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) { Text(if (searching) "…" else tr("Buscar", "Search"), color = Color.Black, fontWeight = FontWeight.Bold) }
+                    .padding(
+                        horizontal = if (compactSearch) 13.dp else 16.dp,
+                        vertical = if (compactSearch) 9.dp else 12.dp,
+                    ),
+            ) {
+                Text(
+                    if (searching) "…" else tr("Buscar", "Search"),
+                    color = Color.Black, fontWeight = FontWeight.Bold,
+                    fontSize = if (compactSearch) 13.sp else 15.sp,
+                )
+            }
+        }
+        SoniqraVideoState.channelFilter.value?.let { filterName ->
+            if (videoTab == 1 && searched == null) {
+                Row(
+                    Modifier.padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp))
+                            .background(LocalAccent.current)
+                            .soniqraFocus(RoundedCornerShape(999.dp))
+                            .clickable { SoniqraVideoState.channelFilter.value = null }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            "$filterName  ×", color = Color.Black,
+                            fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
         }
         if (SoniqraVideoState.keyboardOpen.value) {
-            SoniqraInternalKeyboard(
-                onKey = { query += it },
-                onBackspace = { if (query.isNotEmpty()) query = query.dropLast(1) },
-                onSearch = {
-                    SoniqraVideoState.keyboardOpen.value = false
-                    runSearch(query)
-                },
-                onClose = { SoniqraVideoState.keyboardOpen.value = false },
-            )
+            // Internal keyboard as a bottom sheet (20052): B, the
+            // Cerrar key and tapping outside all close it; focus goes
+            // to the first key on open and back to search on close.
+            BackHandler { closeKeyboard() }
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { closeKeyboard() },
+                properties = androidx.compose.ui.window.DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                ),
+            ) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown &&
+                                (event.key == Key.ButtonB || event.key == Key.Back)
+                            ) {
+                                closeKeyboard(); true
+                            } else {
+                                false
+                            }
+                        }
+                        .clickable(
+                            interactionSource = remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            },
+                            indication = null,
+                        ) { closeKeyboard() },
+                ) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                            // Taps on the sheet itself never close it.
+                            .clickable(
+                                interactionSource = remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                },
+                                indication = null,
+                            ) { },
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, LocalAccent.current, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 18.dp, vertical = 13.dp),
+                        ) {
+                            Text(
+                                query.ifBlank {
+                                    tr("Buscar canales o videos", "Search channels or videos")
+                                } + if (query.isBlank()) "" else "▏",
+                                color = if (query.isBlank()) {
+                                    CanopyColors.MutedStrong
+                                } else {
+                                    CanopyColors.Text
+                                },
+                                fontSize = 15.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        SoniqraInternalKeyboard(
+                            onKey = { query += it },
+                            onBackspace = {
+                                if (query.isNotEmpty()) query = query.dropLast(1)
+                            },
+                            onSearch = {
+                                closeKeyboard()
+                                runSearch(query)
+                            },
+                            onClose = { closeKeyboard() },
+                        )
+                    }
+                }
+            }
         }
         if (channels.isNotEmpty()) {
             Text(tr("Canales", "Channels"), color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp,
@@ -516,7 +733,9 @@ internal fun SoniqraVideosSpace(
             // Suscripciones only subscription videos. Search results show
             // over either tab until a tab is tapped (which clears search).
             searched == null && videoTab == 1 -> SubscriptionsSections(
-                videos = subscriptionVideos,
+                videos = SoniqraVideoState.channelFilter.value?.let { name ->
+                    subscriptionVideos.filter { it.track.artist == name }
+                } ?: subscriptionVideos,
                 playingId = playingId,
                 playingFromRelevant = playingFromRelevant,
                 onDownload = { downloadFor = it },
@@ -1230,12 +1449,12 @@ private fun NativeVideoPlayer(
     val prefs = remember {
         context.getSharedPreferences("soniqra_video", android.content.Context.MODE_PRIVATE)
     }
-    // Normal videos: the integrated native YouTube player is the
-    // main route (Guille confirmed it loads fast); tapping a card
-    // opens it directly instead of spending seconds probing direct
-    // sources first. Direct sources remain only if he asks for them
-    // with the retry icon. Shorts stay native too.
-    val webDirect = !loop && !session.forceNative.value
+    // SONIQRA's own player first (20052, Guille's list): direct
+    // streams in ExoPlayer with SONIQRA controls, inside the app and
+    // able to keep playing in background / PiP. The YouTube web page
+    // is only the automatic fallback when no direct source works
+    // (empty candidates, error, watchdog below), never the front door.
+    val webDirect = false
     LaunchedEffect(videoId, webDirect) {
         if (webDirect) {
             showEmbed = true
@@ -1267,6 +1486,11 @@ private fun NativeVideoPlayer(
                 context.applicationContext,
             ).build().also { session.player = it }
         }.apply {
+            // Keep the network/CPU awake so background audio does not
+            // die with the screen off or the app minimised (20052).
+            runCatching {
+                setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
+            }
             repeatMode = if (loop) {
                 androidx.media3.common.Player.REPEAT_MODE_ONE
             } else {
@@ -1274,14 +1498,31 @@ private fun NativeVideoPlayer(
             }
         }
     }
-    // Rotation/fullscreen dispose this composition and compose the other
-    // orientation's: pause and remember, never release. The incoming
-    // composition resumes the same player at the same position.
+    // Rotation/fullscreen dispose this composition and compose the
+    // other orientation's; leaving the space or minimising disposes
+    // it too. Never release and never pause here (20052): playback
+    // continues in background / PiP, and the incoming composition
+    // finds the same player at the same position. Pausing is the
+    // user's button, or the web fallback taking over (below).
     DisposableEffect(player) {
         onDispose {
             session.savedPositionMs = player.currentPosition
             session.wasPlaying = player.playWhenReady
-            player.pause()
+        }
+    }
+    LaunchedEffect(showEmbed) {
+        if (showEmbed) player.pause()
+    }
+    // SONIQRA's own controls state, polled from the player.
+    var uiPositionMs by remember(videoId) { mutableStateOf(0L) }
+    var uiDurationMs by remember(videoId) { mutableStateOf(0L) }
+    var uiPlaying by remember(videoId) { mutableStateOf(true) }
+    LaunchedEffect(player) {
+        while (true) {
+            uiPositionMs = player.currentPosition.coerceAtLeast(0)
+            uiDurationMs = player.duration.takeIf { it > 0 } ?: 0L
+            uiPlaying = player.isPlaying || player.playWhenReady
+            kotlinx.coroutines.delay(400)
         }
     }
     // Walk every candidate (muxed first, then adaptive per client/height)
@@ -1506,7 +1747,10 @@ private fun NativeVideoPlayer(
                         factory = { ctx ->
                             androidx.media3.ui.PlayerView(ctx).apply {
                                 this.player = player
-                                useController = showControls
+                                // SONIQRA's own controls below replace
+                                // Media3's controller (20052): one set
+                                // of buttons, in the app's style.
+                                useController = false
                                 resizeMode = if (fillCrop) {
                                     androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                 } else {
@@ -1544,9 +1788,127 @@ private fun NativeVideoPlayer(
                             attempt = index
                         }
                     }
+                    // SONIQRA controls: -10 s, play/pause, +10 s,
+                    // times and a tap-to-seek progress bar.
+                    Column(
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        var barWidthPx by remember { mutableStateOf(1) }
+                        val fraction = if (uiDurationMs > 0) {
+                            (uiPositionMs.toFloat() / uiDurationMs).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().height(18.dp)
+                                .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
+                                .pointerInput(uiDurationMs) {
+                                    detectTapGestures { offset ->
+                                        if (uiDurationMs > 0) {
+                                            val target = (offset.x / barWidthPx *
+                                                uiDurationMs).toLong()
+                                            player.seekTo(
+                                                target.coerceIn(0, uiDurationMs),
+                                            )
+                                            uiPositionMs = target
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth().height(4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.White.copy(alpha = 0.30f)),
+                            )
+                            Box(
+                                Modifier.fillMaxWidth(fraction).height(4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(LocalAccent.current),
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            fun fmt(ms: Long): String {
+                                val total = (ms / 1000).coerceAtLeast(0)
+                                return "%d:%02d".format(total / 60, total % 60)
+                            }
+                            Box(
+                                Modifier.clip(RoundedCornerShape(999.dp))
+                                    .soniqraFocus(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        player.seekTo(
+                                            (player.currentPosition - 10_000)
+                                                .coerceAtLeast(0),
+                                        )
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    "-10s", color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
+                                )
+                            }
+                            Box(
+                                Modifier.size(42.dp).clip(CircleShape)
+                                    .background(LocalAccent.current)
+                                    .soniqraFocus(CircleShape)
+                                    .clickable {
+                                        if (player.playWhenReady) {
+                                            player.pause()
+                                            session.wasPlaying = false
+                                        } else {
+                                            player.play()
+                                            session.wasPlaying = true
+                                        }
+                                        uiPlaying = player.playWhenReady
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    if (uiPlaying) Icons.Rounded.Pause
+                                    else Icons.Rounded.PlayArrow,
+                                    contentDescription = tr(
+                                        if (uiPlaying) "Pausar" else "Reproducir",
+                                        if (uiPlaying) "Pause" else "Play",
+                                    ),
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
+                            Box(
+                                Modifier.clip(RoundedCornerShape(999.dp))
+                                    .soniqraFocus(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        val dur = player.duration
+                                        val target = player.currentPosition + 10_000
+                                        player.seekTo(
+                                            if (dur > 0) minOf(target, dur) else target,
+                                        )
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    "+10s", color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
+                                )
+                            }
+                            Text(
+                                fmt(uiPositionMs) + " / " + fmt(uiDurationMs),
+                                color = Color.White, fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                     Box(
                         Modifier.align(Alignment.BottomEnd)
-                            .padding(10.dp)
+                            .padding(end = 10.dp, bottom = 64.dp)
                             .size(42.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.55f))
@@ -1703,7 +2065,14 @@ internal fun SoniqraInternalKeyboard(
     var numbers by remember { mutableStateOf(false) }
     var upper by remember { mutableStateOf(false) }
     val firstKey = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstKey.requestFocus() } }
+    // Focus lands on the first key as soon as the sheet is up; retry
+    // briefly because the dialog window needs a frame to attach.
+    LaunchedEffect(Unit) {
+        repeat(6) {
+            if (runCatching { firstKey.requestFocus() }.isSuccess) return@LaunchedEffect
+            kotlinx.coroutines.delay(80)
+        }
+    }
     val rows = if (numbers) {
         listOf("1234567890", "-/:;()$&@\"", ".,?!'¿¡%+=")
     } else {
@@ -1717,6 +2086,19 @@ internal fun SoniqraInternalKeyboard(
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (accent) LocalAccent.current else Color.White.copy(alpha = 0.10f))
                 .soniqraFocus(RoundedCornerShape(10.dp))
+                .onPreviewKeyEvent { event ->
+                    // Gamepad A types the focused key (clickable alone
+                    // only answers Enter/centre on some controllers).
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.ButtonA ||
+                            event.key == Key.DirectionCenter ||
+                            event.key == Key.Enter)
+                    ) {
+                        action(); true
+                    } else {
+                        false
+                    }
+                }
                 .clickable { action() },
             contentAlignment = Alignment.Center,
         ) {
