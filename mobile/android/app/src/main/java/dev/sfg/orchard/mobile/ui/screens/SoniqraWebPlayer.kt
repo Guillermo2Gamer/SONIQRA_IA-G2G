@@ -123,10 +123,13 @@ internal fun YouTubeWebPlayer(
             else -> false
         }
     }
+    // Focus only exists for the gamepad. A permanently focusable
+    // box ate Guille's first tap (it just took focus, the WebView
+    // never saw it), so every control needed a double tap (20048).
+    LaunchedEffect(gamepadConnected) {
+        if (gamepadConnected) runCatching { focusRequester.requestFocus() }
+    }
     if (shorts) {
-        LaunchedEffect(gamepadConnected) {
-            if (gamepadConnected) runCatching { focusRequester.requestFocus() }
-        }
         DisposableEffect(Unit) {
             var lastStep = 0L
             SoniqraShortsGamepad.handler = { dir ->
@@ -196,7 +199,10 @@ internal fun YouTubeWebPlayer(
             .then(if (shorts) Modifier else Modifier.clip(RoundedCornerShape(14.dp)))
             .background(Color.Black)
             .then(
-                if (true) Modifier
+                // Only focusable with a controller connected: without
+                // one, focusable() swallowed the first touch and a
+                // single tap never reached the player (20048).
+                if (gamepadConnected) Modifier
                     .onPreviewKeyEvent { event ->
                         event.type == KeyEventType.KeyDown && shortsKey(event.key)
                     }
@@ -204,7 +210,7 @@ internal fun YouTubeWebPlayer(
                     .onFocusChanged { shortsFocused = it.hasFocus }
                     .focusable()
                     .then(
-                        if (shortsFocused && gamepadConnected) {
+                        if (shortsFocused) {
                             Modifier.border(3.dp, accent)
                         } else Modifier,
                     )
@@ -506,7 +512,12 @@ private const val TOUCH_JS = """
     css.id = 'soniqra-touch';
     css.textContent =
       '*{-webkit-tap-highlight-color:transparent!important}' +
-      '.html5-video-player{touch-action:manipulation}' +
+      // touch-action:none on the player surface: with
+      // 'manipulation' the browser claimed the pinch as its own
+      // page-zoom gesture (disabled in settings), touchmove was
+      // cancelled and pinch did nothing at all (20048).
+      '.html5-video-player,video,#player,#movie_player,' +
+      '.player-container,.ytp-touch-mode{touch-action:none!important}' +
       '.ytp-button{min-width:52px!important;min-height:52px!important}' +
       '.ytp-progress-bar-container{height:30px!important;' +
       'display:flex!important;align-items:center!important}' +
@@ -515,11 +526,21 @@ private const val TOUCH_JS = """
     document.head.appendChild(css);
   }
   var scale = 1, stretch = false, pinchStart = 0, scaleStart = 1;
+  // The page can hold several <video> elements; scale the one
+  // actually on screen (largest), not just the first in the DOM.
+  function visibleVideo(){
+    var vs = document.querySelectorAll('video'), best = null, area = 0;
+    for (var i = 0; i < vs.length; i++) {
+      var r = vs[i].getBoundingClientRect();
+      if (r.width * r.height > area) { area = r.width * r.height; best = vs[i]; }
+    }
+    return best;
+  }
   function apply(){
-    var v = document.querySelector('video');
+    var v = visibleVideo();
     if (!v) return;
-    v.style.transform = 'scale(' + scale + ')';
-    v.style.transformOrigin = 'center center';
+    v.style.setProperty('transform', 'scale(' + scale + ')', 'important');
+    v.style.setProperty('transform-origin', 'center center', 'important');
     v.style.objectFit = stretch ? 'fill' : '';
   }
   function dist(t){
@@ -527,11 +548,16 @@ private const val TOUCH_JS = """
     var dy = t[0].clientY - t[1].clientY;
     return Math.sqrt(dx*dx + dy*dy);
   }
+  var pinching = false;
   document.addEventListener('touchstart', function(e){
     style();
     if (e.touches.length === 2) {
       pinchStart = dist(e.touches); scaleStart = scale;
+      pinching = true; lastTap = 0;
     }
+  }, {passive:true});
+  document.addEventListener('touchcancel', function(){
+    pinchStart = 0; pinching = false;
   }, {passive:true});
   document.addEventListener('touchmove', function(e){
     if (e.touches.length === 2 && pinchStart > 0) {
@@ -544,6 +570,11 @@ private const val TOUCH_JS = """
   }, {passive:false});
   var lastTap = 0, lastX = 0;
   document.addEventListener('touchend', function(e){
+    // Releasing a pinch is not a tap: never seek/stretch from it.
+    if (pinching) {
+      if (e.touches.length === 0) { pinching = false; pinchStart = 0; }
+      return;
+    }
     if (window.__soniqraInAd) return;
     var t = e.changedTouches[0];
     if (!t) return;
@@ -552,7 +583,7 @@ private const val TOUCH_JS = """
     // Progress bar: tap or release after drag seeks there.
     var bar = el.closest ? el.closest(
       '.ytp-progress-bar-container,.ytp-progress-bar,.ytp-chrome-bottom') : null;
-    var v = document.querySelector('video');
+    var v = visibleVideo();
     if (bar && v && isFinite(v.duration) && v.duration > 0 &&
         t.clientY > window.innerHeight * 0.55) {
       var r = bar.getBoundingClientRect();
