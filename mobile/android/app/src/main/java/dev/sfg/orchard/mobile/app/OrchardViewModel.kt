@@ -523,7 +523,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     if (maxHeight == 360) null else providerRoute(360)
                 },
                 "directo + audio proveedor" to {
-                    val direct = directSources(fresh = false)
+                    val direct = directSources(fresh = true)
                     val picture = direct.firstOrNull { it.height >= 720 } ?: direct.firstOrNull()
                     val audio = runCatching {
                         graph.streams.resolveAuthenticatedDirect(videoId)
@@ -550,7 +550,7 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
             // Every direct candidate gets its own turn, not just one.
             repeat(12) {
                 routeFactories += "directo" to {
-                    val direct = directSources(fresh = false)
+                    val direct = directSources(fresh = true)
                         .filter { !it.soundCapped }
                     val candidate = direct.getOrNull(directIndex++)
                     candidate?.let {
@@ -608,10 +608,14 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     ) {
                         var current = stream
                         val total = stream.contentLength
-                        var got = 0L
+                        // Resume the partial from an earlier route/attempt
+                        // instead of truncating it (16 MB -> 1.8 MB, 20048).
+                        if (total > 0 && file.length() > total) file.delete()
+                        var got = if (total > 0) file.length() else 0L
+                        doneBytes += got
                         var chunkBytes = RANGE_CHUNK_BYTES
-                        var refreshesLeft = 10
-                        file.outputStream().use { output ->
+                        var refreshesLeft = 100
+                        java.io.FileOutputStream(file, got > 0).use { output ->
                             while (total <= 0 || got < total) {
                                 val want = if (total > 0) {
                                     minOf(chunkBytes, total - got)
@@ -702,16 +706,15 @@ class OrchardViewModel(application: Application) : AndroidViewModel(application)
                     if (streams.picture.url == streams.sound.url) {
                         fetch(streams.picture, outFile, route.refreshPicture)
                     } else {
-                        val picFile = java.io.File(dir, ".$base-pic.tmp")
-                        val audFile = java.io.File(dir, ".$base-aud.tmp")
-                        try {
-                            fetch(streams.picture, picFile, route.refreshPicture)
-                            fetch(streams.sound, audFile, route.refreshSound)
-                            muxMp4(picFile, audFile, outFile)
-                        } finally {
-                            picFile.delete()
-                            audFile.delete()
-                        }
+                        // Partials keyed by video+size survive a failed
+                        // route; the next fresh route resumes them.
+                        val picFile = java.io.File(dir, ".$videoId-${streams.height}p-${streams.picture.contentLength}-pic.part")
+                        val audFile = java.io.File(dir, ".$videoId-${streams.sound.contentLength}-aud.part")
+                        fetch(streams.picture, picFile, route.refreshPicture)
+                        fetch(streams.sound, audFile, route.refreshSound)
+                        muxMp4(picFile, audFile, outFile)
+                        picFile.delete()
+                        audFile.delete()
                     }
                     check(outFile.length() > 0) { "archivo vacío" }
                     outFile to streams.height
