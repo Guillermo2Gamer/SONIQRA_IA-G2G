@@ -140,6 +140,24 @@ internal fun YouTubeWebPlayer(
         }
     }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // Black cover from the very first composition, before the page
+    // even loads: the grey play poster flashed for ~1 s in 20042
+    // because poster removal only ran after page start. The cover
+    // lifts only when the video is really playing (first frame),
+    // with a timeout so controls can never stay hidden forever.
+    var firstFrame by remember(videoId) { mutableStateOf(shorts) }
+    LaunchedEffect(videoId) {
+        if (shorts) return@LaunchedEffect
+        var waited = 0
+        while (!firstFrame && waited < 15000) {
+            delay(200); waited += 200
+            webView?.evaluateJavascript(
+                "(function(){var v=document.querySelector('video');" +
+                    "return !!(v&&!v.paused&&v.currentTime>0.05&&v.readyState>=3);})()",
+            ) { result -> if (result == "true") firstFrame = true }
+        }
+        firstFrame = true
+    }
     var customView by remember { mutableStateOf<android.view.View?>(null) }
     var customCallback by remember {
         mutableStateOf<WebChromeClient.CustomViewCallback?>(null)
@@ -167,6 +185,9 @@ internal fun YouTubeWebPlayer(
                     modifier = Modifier.fillMaxSize(),
                     factory = { customView!! },
                 )
+                if (!firstFrame) {
+                    Box(Modifier.fillMaxSize().background(Color.Black))
+                }
             }
         }
     }
@@ -300,6 +321,9 @@ internal fun YouTubeWebPlayer(
                 }
             },
         )
+        if (!firstFrame) {
+            Box(Modifier.fillMaxSize().background(Color.Black))
+        }
         // No fullscreen button of ours: YouTube's own native one is
         // already inside the player, and two of them confused Guille
         // in 20041. Same rule as Shorts: only native buttons.
@@ -565,6 +589,17 @@ private const val FILL_AND_UNMUTE_JS = """
 (function(){
   if (window.__soniqraFill) return;
   window.__soniqraFill = 1;
+  // Strip the poster the instant a video element appears or gets
+  // one, instead of waiting for the next fix() pass (20046).
+  try {
+    new MutationObserver(function(){
+      document.querySelectorAll('video[poster]').forEach(function(v){
+        v.removeAttribute('poster');
+      });
+    }).observe(document.documentElement,
+      {childList:true, subtree:true, attributes:true,
+       attributeFilter:['poster']});
+  } catch (e) {}
   function style(){
     if (!document.head) return;
     if (document.getElementById('soniqra-css')) return;
@@ -579,6 +614,11 @@ private const val FILL_AND_UNMUTE_JS = """
       '#player,ytm-player,.player-container,.html5-video-player,' +
       '.ytp-cued-thumbnail-overlay{background:#000!important}' +
       '.ytp-cued-thumbnail-overlay,.ytp-large-play-button{display:none!important}' +
+      // The video element itself stays invisible (black behind it)
+      // until it is really playing, so its grey poster can never
+      // flash, not even for a second (20046).
+      'video{opacity:0!important;background:#000!important}' +
+      'video.soniqra-live{opacity:1!important}' +
       // The page's own title/channel block under the player: SONIQRA
       // already shows the title once below, so this copy only
       // duplicated it (20041). Metadata only, never the player.
@@ -601,6 +641,9 @@ private const val FILL_AND_UNMUTE_JS = """
       if (v.volume < 1) v.volume = 1;
       if (v.hasAttribute('poster')) v.removeAttribute('poster');
       v.style.background = '#000';
+      if (!v.paused && v.currentTime > 0.05 && v.readyState >= 3) {
+        v.classList.add('soniqra-live');
+      }
       // Autoplay help only at the start. Forcing play forever fought
       // every pause (native tap, download banner, audio focus) and
       // the video paused/resumed in an infinite cycle (20041).
