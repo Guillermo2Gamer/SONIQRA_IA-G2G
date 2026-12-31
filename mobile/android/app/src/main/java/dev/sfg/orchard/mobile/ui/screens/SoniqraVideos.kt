@@ -48,6 +48,7 @@ import androidx.compose.material3.TextFieldDefaults
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -109,6 +110,8 @@ internal object SoniqraVideoState {
     val playingFromRelevant = mutableStateOf(false)
     val downloadFor = mutableStateOf<CatalogItem.Song?>(null)
     val lastTab = mutableStateOf(-1)
+    /** Internal gamepad keyboard for video search (no system keyboard). */
+    val keyboardOpen = mutableStateOf(false)
 }
 
 /**
@@ -326,12 +329,16 @@ internal fun SoniqraVideosSpace(
             }
         } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
+                // Internal keyboard only: the system keyboard trapped the
+                // gamepad and B left the app. Tapping / A opens ours below.
+                readOnly = true,
                 placeholder = { Text(tr("Buscar canales o videos", "Search channels or videos"), color = CanopyColors.MutedStrong) },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(999.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.White.copy(alpha = 0.08f),
@@ -343,11 +350,28 @@ internal fun SoniqraVideosSpace(
                 ),
             )
             Box(
+                Modifier.matchParentSize()
+                    .soniqraFocus(RoundedCornerShape(999.dp))
+                    .clickable { SoniqraVideoState.keyboardOpen.value = true },
+            )
+            }
+            Box(
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(LocalAccent.current)
                     .soniqraFocus(RoundedCornerShape(999.dp))
                     .clickable { runSearch(query) }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) { Text(if (searching) "…" else tr("Buscar", "Search"), color = Color.Black, fontWeight = FontWeight.Bold) }
+        }
+        if (SoniqraVideoState.keyboardOpen.value) {
+            SoniqraInternalKeyboard(
+                onKey = { query += it },
+                onBackspace = { if (query.isNotEmpty()) query = query.dropLast(1) },
+                onSearch = {
+                    SoniqraVideoState.keyboardOpen.value = false
+                    runSearch(query)
+                },
+                onClose = { SoniqraVideoState.keyboardOpen.value = false },
+            )
         }
         if (channels.isNotEmpty()) {
             Text(tr("Canales", "Channels"), color = CanopyColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp,
@@ -1662,3 +1686,77 @@ private fun mergedVideoSource(
 }
 
 private const val CHUNK_BYTES = 8L * 1024 * 1024
+
+
+/**
+ * SONIQRA's own keyboard, navigable with the gamepad (D-pad moves, A types,
+ * B closes from OrchardApp) and touch. Replaces the system keyboard in
+ * video search, which trapped controller focus.
+ */
+@Composable
+internal fun SoniqraInternalKeyboard(
+    onKey: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onSearch: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var numbers by remember { mutableStateOf(false) }
+    var upper by remember { mutableStateOf(false) }
+    val firstKey = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { firstKey.requestFocus() } }
+    val rows = if (numbers) {
+        listOf("1234567890", "-/:;()$&@\"", ".,?!'¿¡%+=")
+    } else {
+        listOf("qwertyuiop", "asdfghjklñ", "zxcvbnm")
+    }
+    @Composable
+    fun androidx.compose.foundation.layout.RowScope.Key(label: String, weight: Float = 1f, accent: Boolean = false, first: Boolean = false, action: () -> Unit) {
+        Box(
+            modifier = Modifier.weight(weight).height(48.dp)
+                .then(if (first) Modifier.focusRequester(firstKey) else Modifier)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (accent) LocalAccent.current else Color.White.copy(alpha = 0.10f))
+                .soniqraFocus(RoundedCornerShape(10.dp))
+                .clickable { action() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = if (accent) Color.Black else CanopyColors.Text,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                maxLines = 1,
+            )
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 12.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = 0.55f))
+            .border(1.dp, LocalAccent.current.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rows.forEachIndexed { rowIndex, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (rowIndex == 2 && !numbers) {
+                    Key(if (upper) "⇪" else "⇧", weight = 1.4f) { upper = !upper }
+                }
+                row.forEachIndexed { index, ch ->
+                    val label = if (upper && !numbers) ch.uppercase() else ch.toString()
+                    Key(label, first = rowIndex == 0 && index == 0) { onKey(label) }
+                }
+                if (rowIndex == 2) {
+                    Key("⌫", weight = 1.4f) { onBackspace() }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Key(if (numbers) "ABC" else "123", weight = 1.4f) { numbers = !numbers }
+            Key(tr("Espacio", "Space"), weight = 4f) { onKey(" ") }
+            Key("⌫", weight = 1.2f) { onBackspace() }
+            Key(tr("Buscar", "Search"), weight = 1.8f, accent = true) { onSearch() }
+            Key(tr("Cerrar", "Close"), weight = 1.5f) { onClose() }
+        }
+    }
+}

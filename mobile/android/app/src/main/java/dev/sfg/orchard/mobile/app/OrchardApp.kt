@@ -35,6 +35,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.Scaffold
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +90,23 @@ import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
 @Composable
 fun OrchardApp(viewModel: OrchardViewModel) {
+    // SONIQRA draws its own status pill (clock/Wi-Fi/battery), so the phone
+    // notification/status bar stays hidden; a swipe from the top edge shows
+    // it transiently and it hides itself again.
+    val soniqraView = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(soniqraView) {
+        var ctx: android.content.Context? = soniqraView.context
+        while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+        val window = (ctx as? android.app.Activity)?.window
+        if (window != null) {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            val controller = androidx.core.view.WindowCompat.getInsetsController(window, soniqraView)
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
+        onDispose { }
+    }
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -320,10 +338,15 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                         Key.ButtonY -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else { searchOpen = true; true }
                         Key.ButtonX -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else { viewModel.togglePlayback(); true }
                         Key.ButtonB -> if (dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive()) false else when {
+                            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.keyboardOpen.value -> {
+                                dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.keyboardOpen.value = false; true
+                            }
                             searchOpen -> { searchOpen = false; true }
                             playerOpen -> { playerOpen = false; true }
                             devicesOpen -> { devicesOpen = false; true }
-                            else -> navController.popBackStack()
+                            // B never leaves the app: at the root it just
+                            // stays (or returns Home) and consumes the key.
+                            else -> { if (!navController.popBackStack()) navController.openTopLevel(Routes.HOME); true }
                         }
                         else -> false
                     }
