@@ -251,6 +251,7 @@ internal fun YouTubeWebPlayer(
                             favicon: android.graphics.Bitmap?,
                         ) {
                             view?.evaluateJavascript(AD_SKIP_JS, null)
+                            if (!shorts) view?.evaluateJavascript(TOUCH_JS, null)
                             view?.evaluateJavascript(
                                 if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null,
                             )
@@ -258,6 +259,7 @@ internal fun YouTubeWebPlayer(
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             view?.evaluateJavascript(AD_SKIP_JS, null)
+                            if (!shorts) view?.evaluateJavascript(TOUCH_JS, null)
                             view?.evaluateJavascript(
                                 if (shorts) UNMUTE_ONLY_JS else FILL_AND_UNMUTE_JS, null,
                             )
@@ -352,6 +354,10 @@ internal object SoniqraWebWarm {
             settings.loadWithOverviewMode = false
             settings.useWideViewPort = false
             settings.textZoom = 100
+            // Pinch is handled by TOUCH_JS on the video itself
+            // (stretch/zoom); page zoom would fight it.
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             // Plain Chrome mobile agent: the default WebView agent
@@ -447,6 +453,98 @@ private const val AD_SKIP_JS = """
   }
   fix();
   setInterval(fix, 250);
+})();
+"""
+
+
+// Touch (20044): pinch to stretch/zoom the picture, double-tap
+// center toggles fill-screen stretch, double-tap sides seek 10 s,
+// tap/drag on a taller progress bar seeks, and native buttons get
+// bigger touch targets. Normal video only; Shorts keep their
+// native swipe. Never seeks or stretches during an ad.
+private const val TOUCH_JS = """
+(function(){
+  if (window.__soniqraTouch) return;
+  window.__soniqraTouch = 1;
+  function style(){
+    if (!document.head || document.getElementById('soniqra-touch')) return;
+    var css = document.createElement('style');
+    css.id = 'soniqra-touch';
+    css.textContent =
+      '*{-webkit-tap-highlight-color:transparent!important}' +
+      '.html5-video-player{touch-action:manipulation}' +
+      '.ytp-button{min-width:52px!important;min-height:52px!important}' +
+      '.ytp-progress-bar-container{height:30px!important;' +
+      'display:flex!important;align-items:center!important}' +
+      '.ytp-progress-bar{height:6px!important;width:100%!important}' +
+      '.ytp-scrubber-button{width:18px!important;height:18px!important}';
+    document.head.appendChild(css);
+  }
+  var scale = 1, stretch = false, pinchStart = 0, scaleStart = 1;
+  function apply(){
+    var v = document.querySelector('video');
+    if (!v) return;
+    v.style.transform = 'scale(' + scale + ')';
+    v.style.transformOrigin = 'center center';
+    v.style.objectFit = stretch ? 'fill' : '';
+  }
+  function dist(t){
+    var dx = t[0].clientX - t[1].clientX;
+    var dy = t[0].clientY - t[1].clientY;
+    return Math.sqrt(dx*dx + dy*dy);
+  }
+  document.addEventListener('touchstart', function(e){
+    style();
+    if (e.touches.length === 2) {
+      pinchStart = dist(e.touches); scaleStart = scale;
+    }
+  }, {passive:true});
+  document.addEventListener('touchmove', function(e){
+    if (e.touches.length === 2 && pinchStart > 0) {
+      e.preventDefault();
+      scale = Math.max(1, Math.min(3,
+        scaleStart * dist(e.touches) / pinchStart));
+      if (scale <= 1.02) scale = 1;
+      apply();
+    }
+  }, {passive:false});
+  var lastTap = 0, lastX = 0;
+  document.addEventListener('touchend', function(e){
+    if (window.__soniqraInAd) return;
+    var t = e.changedTouches[0];
+    if (!t) return;
+    var el = document.elementFromPoint(t.clientX, t.clientY);
+    if (!el) return;
+    // Progress bar: tap or release after drag seeks there.
+    var bar = el.closest ? el.closest(
+      '.ytp-progress-bar-container,.ytp-progress-bar,.ytp-chrome-bottom') : null;
+    var v = document.querySelector('video');
+    if (bar && v && isFinite(v.duration) && v.duration > 0 &&
+        t.clientY > window.innerHeight * 0.55) {
+      var r = bar.getBoundingClientRect();
+      var ratio = Math.max(0, Math.min(1, (t.clientX - r.left) / r.width));
+      // Only when the touch is on the bar strip itself.
+      if (Math.abs(t.clientY - (r.top + r.height/2)) < 26) {
+        v.currentTime = ratio * v.duration;
+        return;
+      }
+    }
+    if (el.closest && el.closest(
+      'button,a,.ytp-chrome-bottom,.ytp-chrome-top')) return;
+    var now = Date.now();
+    if (now - lastTap < 320 && Math.abs(t.clientX - lastX) < 90) {
+      lastTap = 0;
+      if (!v) return;
+      var third = window.innerWidth / 3;
+      if (t.clientX < third) v.currentTime = Math.max(0, v.currentTime - 10);
+      else if (t.clientX > third * 2) v.currentTime = v.currentTime + 10;
+      else { stretch = !stretch; if (!stretch) scale = 1; apply(); }
+    } else {
+      lastTap = now; lastX = t.clientX;
+    }
+  }, {passive:true});
+  style();
+  setInterval(style, 1200);
 })();
 """
 
