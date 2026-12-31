@@ -106,8 +106,8 @@ fun SoniqraSidebar(
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        lerp(Color(0xFF16101F), accent, 0.38f).copy(alpha = 0.97f),
-                        lerp(Color(0xFF12101A), accent, 0.20f).copy(alpha = 0.90f),
+                        lerp(Color(0xFF16101F), accent, 0.42f),
+                        lerp(Color(0xFF12101A), accent, 0.24f),
                     ),
                 ),
                 RectangleShape,
@@ -120,8 +120,7 @@ fun SoniqraSidebar(
                     strokeWidth = 2f,
                 )
             }
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
-            .padding(start = 14.dp, end = 10.dp, top = 52.dp, bottom = 8.dp)
+            .padding(start = 0.dp, end = 6.dp, top = 52.dp, bottom = 8.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -226,9 +225,9 @@ private fun SidebarRow(
             .background(background)
             .soniqraFocus(RoundedCornerShape(14.dp))
             .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (avatarUrl.isNotBlank()) {
             // Account photo, like YouTube's native profile button.

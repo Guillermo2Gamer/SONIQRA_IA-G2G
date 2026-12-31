@@ -165,7 +165,7 @@ fun SoniqraStatusBar(
                 .widthIn(max = 560.dp)
                 .height(34.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color.Black.copy(alpha = 0.92f))
+                .background(Color.Black.copy(alpha = 0.45f))
                 // The whole pill is the tap target (clock / Wi-Fi / battery
                 // included), not just the island part.
                 .then(

@@ -48,9 +48,9 @@ class UpdateManager(
     private val isBetaEnabled: () -> Boolean = { false },
 ) {
 
-    private val baseUrl = "https://downloads.sfg545.dev/orchard"
-    private val jsonUrl = "$baseUrl/latest-android.json"
-    private val githubReleasesUrl = "https://api.github.com/repos/sfg5453/orchard/releases"
+    private val baseUrl = "https://guillermo2gamer.github.io/SONIQRA_IA-G2G/descarga"
+    private val jsonUrl = "https://raw.githubusercontent.com/Guillermo2Gamer/SONIQRA_IA-G2G/main/descarga/soniqra-version.json"
+    private val githubReleasesUrl = jsonUrl
 
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = mutableState.asStateFlow()
@@ -63,15 +63,11 @@ class UpdateManager(
         thread {
             try {
                 val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-                val currentVersion = packageInfo.versionName
+                val currentCode = packageInfo.longVersionCode.toInt()
 
-                val metadata: MobileUpdateMetadata? = if (isBetaEnabled()) {
-                    fetchBetaUpdateMetadata()
-                } else {
-                    fetchStableUpdateMetadata()
-                }
+                val metadata: MobileUpdateMetadata? = fetchStableUpdateMetadata()
 
-                if (metadata != null && compareVersions(metadata.version, currentVersion) > 0) {
+                if (metadata != null && metadata.versionCode > currentCode) {
                     // Surface it and let the user decide; downloading and firing the system
                     // installer unprompted is what made this feel like a random intrusion.
                     mutableState.value = UpdateState.Available(metadata)
@@ -87,10 +83,12 @@ class UpdateManager(
         connection.requestMethod = "GET"
         connection.connectTimeout = 5000
         connection.readTimeout = 5000
+        connection.useCaches = false
+        connection.setRequestProperty("Cache-Control", "no-cache")
 
         if (connection.responseCode == HttpURLConnection.HTTP_OK) {
             val response = connection.inputStream.bufferedReader().use { it.readText() }
-            parseUpdateMetadata(response)
+            parseSoniqraManifest(response)
         } else {
             null
         }
@@ -131,6 +129,19 @@ class UpdateManager(
                 sha256 = json.optString("sha256", ""),
                 publishedAt = json.optString("publishedAt", ""),
                 releaseNotes = json.optString("releaseNotes", ""),
+            )
+        }
+
+        /** SONIQRA download manifest: {versionCode, sha256, parts[]}. */
+        fun parseSoniqraManifest(jsonString: String): MobileUpdateMetadata {
+            val json = JSONObject(jsonString)
+            val code = json.optInt("versionCode", 0)
+            return MobileUpdateMetadata(
+                version = if (code > 0) code.toString() else json.optString("version", ""),
+                versionCode = code,
+                apkUrl = "https://guillermo2gamer.github.io/SONIQRA_IA-G2G/descarga/descargar.html?v=$code",
+                sha256 = json.optString("sha256", ""),
+                releaseNotes = json.optString("releaseNotes", "Nueva versión de SONIQRA IA lista para descargar e instalar encima, sin perder tus datos."),
             )
         }
 
@@ -255,6 +266,25 @@ class UpdateManager(
     }
 
     fun downloadAndInstallUpdate(metadata: MobileUpdateMetadata) {
+        // SONIQRA updates ship as split parts; the SONIQRA Descargas app
+        // downloads them in background, resumes, verifies SHA-256 and
+        // installs over the top. Fall back to the download page.
+        val launch = context.packageManager.getLaunchIntentForPackage("com.guillermo2g.soniqraactualizador")
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            mutableState.value = UpdateState.Idle
+            return
+        }
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, metadata.apkUrl.toUri())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        mutableState.value = UpdateState.Idle
+        return
+        @Suppress("UNREACHABLE_CODE")
         val version = metadata.version
         // The published asset is not always named the way we would guess (it is "Orchard-x.y.z.apk",
         // not "orchard-x.y.z.apk"), so honour the URL the manifest gives us. Guessing produced a 404
