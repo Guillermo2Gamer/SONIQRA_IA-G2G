@@ -99,14 +99,50 @@ class MainActivity : FragmentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT >= 26 &&
-            dev.sfg.orchard.mobile.ui.screens.soniqraVideoPlaying()
+            (dev.sfg.orchard.mobile.ui.screens.soniqraVideoPlaying() ||
+                dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive())
         ) {
             runCatching {
-                enterPictureInPictureMode(
-                    android.app.PictureInPictureParams.Builder()
-                        .setAspectRatio(android.util.Rational(16, 9))
-                        .build(),
-                )
+                val builder = android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(android.util.Rational(16, 9))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    builder.setAutoEnterEnabled(true)
+                    builder.setSeamlessResizeEnabled(true)
+                }
+                enterPictureInPictureMode(builder.build())
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Background playback (20055): keep the web player alive and
+        // playing when minimised / PiP / screen off, unless the user
+        // paused it. Native playback is kept by its foreground
+        // service; this is the YouTube web fallback.
+        if (dev.sfg.orchard.mobile.ui.screens.soniqraVideoPlaying()) {
+            runCatching {
+                dev.sfg.orchard.mobile.ui.screens.SoniqraWebWarm.active?.apply {
+                    onResume()
+                    evaluateJavascript(
+                        "(function(){document.querySelectorAll('video')" +
+                            ".forEach(function(v){if(v.paused&&" +
+                            "!window.__soniqraUserPaused){" +
+                            "var p=v.play();if(p)p.catch(function(){});}});})()",
+                        null,
+                    )
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    setPictureInPictureParams(
+                        android.app.PictureInPictureParams.Builder()
+                            .setAspectRatio(android.util.Rational(16, 9))
+                            .setAutoEnterEnabled(true)
+                            .setSeamlessResizeEnabled(true)
+                            .build(),
+                    )
+                }
             }
         }
     }

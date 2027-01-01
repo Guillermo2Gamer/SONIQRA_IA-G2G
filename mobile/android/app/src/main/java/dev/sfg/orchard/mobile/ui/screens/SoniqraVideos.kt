@@ -117,6 +117,12 @@ internal object SoniqraVideoState {
     val channelVideos = mutableStateOf<List<CatalogItem.Song>>(emptyList())
     val channelLoading = mutableStateOf(false)
     val playingId = mutableStateOf<String?>(null)
+    /** Tab/category where the playing video lives (floating PiP). */
+    val playingTab = mutableStateOf(0)
+    /** Floating mini player shown after leaving the video's category. */
+    val floating = mutableStateOf(false)
+    /** True while the YouTube web fallback is really playing. */
+    val webPlaying = mutableStateOf(false)
     val playingFromRelevant = mutableStateOf(false)
     val downloadFor = mutableStateOf<CatalogItem.Song?>(null)
     val lastTab = mutableStateOf(-1)
@@ -129,8 +135,11 @@ internal object SoniqraVideoState {
 
 /** True while the SONIQRA video player is really playing (PiP gate). */
 internal fun soniqraVideoPlaying(): Boolean =
-    SoniqraPlayerState.player?.let { it.playWhenReady && it.playbackState != androidx.media3.common.Player.STATE_ENDED } == true &&
-        SoniqraVideoState.playingId.value != null
+    SoniqraVideoState.playingId.value != null &&
+        (SoniqraPlayerState.player?.let {
+            it.playWhenReady &&
+                it.playbackState != androidx.media3.common.Player.STATE_ENDED
+        } == true || SoniqraVideoState.webPlaying.value)
 
 /**
  * YouTube space, separate from YouTube Music. The single "YouTube" title and
@@ -278,6 +287,17 @@ internal fun SoniqraVideosSpace(
         onPauseMusic?.invoke()
         playingId = videoEmbedId(item)
         playingFromRelevant = fromRelevant
+        SoniqraVideoState.playingTab.value = videoTab
+        SoniqraVideoState.floating.value = false
+    }
+    // Floating PiP on category change (20055): leaving the tab where
+    // the video plays keeps it in the floating window instead of
+    // losing the picture; coming back to its tab docks it inline.
+    LaunchedEffect(videoTab) {
+        if (playingId != null) {
+            SoniqraVideoState.floating.value =
+                videoTab != SoniqraVideoState.playingTab.value
+        }
     }
     var downloadFor by SoniqraVideoState.downloadFor
 
@@ -1513,6 +1533,19 @@ private fun NativeVideoPlayer(
     LaunchedEffect(showEmbed) {
         if (showEmbed) player.pause()
     }
+    // Background playback (20055): a foreground service keeps the
+    // process (and the sound) alive minimised / screen off / PiP
+    // closed, instead of Android killing a bare ExoPlayer.
+    LaunchedEffect(player) {
+        while (true) {
+            val active = player.playWhenReady &&
+                player.playbackState != androidx.media3.common.Player.STATE_ENDED &&
+                !showEmbed
+            dev.sfg.orchard.mobile.playback.SoniqraVideoService
+                .setActive(context, active)
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     // SONIQRA's own controls state, polled from the player.
     var uiPositionMs by remember(videoId) { mutableStateOf(0L) }
     var uiDurationMs by remember(videoId) { mutableStateOf(0L) }
@@ -1604,6 +1637,9 @@ private fun NativeVideoPlayer(
                             resizeMode =
                                 androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setBackgroundColor(android.graphics.Color.BLACK)
+                            setShutterBackgroundColor(android.graphics.Color.BLACK)
+                            artworkDisplayMode =
+                                androidx.media3.ui.PlayerView.ARTWORK_DISPLAY_MODE_OFF
                         }
                     },
                     update = { view -> view.player = player },
@@ -1757,6 +1793,12 @@ private fun NativeVideoPlayer(
                                     androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 }
                                 setBackgroundColor(android.graphics.Color.BLACK)
+                                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                artworkDisplayMode =
+                                    androidx.media3.ui.PlayerView.ARTWORK_DISPLAY_MODE_OFF
+                            setShutterBackgroundColor(android.graphics.Color.BLACK)
+                            artworkDisplayMode =
+                                androidx.media3.ui.PlayerView.ARTWORK_DISPLAY_MODE_OFF
                             }
                         },
                         update = { view -> view.player = player },
@@ -1926,6 +1968,53 @@ private fun NativeVideoPlayer(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Floating PiP window inside SONIQRA (20055): shown when Guille
+ *  leaves the video's category/route; tap expands back to its tab,
+ *  X pauses and closes. Same player/session, no restart. */
+@Composable
+internal fun SoniqraFloatingVideo(
+    onResolveVideo: (suspend (String) -> List<dev.sfg.orchard.mobile.playback.VideoStreams>)?,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val playingId = SoniqraVideoState.playingId.value ?: return
+    if (!SoniqraVideoState.floating.value) return
+    CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
+        Box(
+            modifier
+                .width(248.dp)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.Black)
+                .border(1.dp, LocalAccent.current.copy(alpha = 0.6f), RoundedCornerShape(14.dp)),
+        ) {
+            NativeVideoPlayer(
+                playingId,
+                Modifier.fillMaxSize(),
+                showControls = false,
+            )
+            Box(
+                Modifier.fillMaxSize().clickable { onExpand() },
+            )
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .clickable {
+                        SoniqraPlayerState.player?.pause()
+                        SoniqraPlayerState.wasPlaying = false
+                        SoniqraVideoState.floating.value = false
+                        SoniqraVideoState.playingId.value = null
+                        SoniqraVideoState.webPlaying.value = false
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("✕", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }

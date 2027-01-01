@@ -151,15 +151,30 @@ internal fun YouTubeWebPlayer(
     var firstFrame by remember(videoId) { mutableStateOf(shorts) }
     LaunchedEffect(videoId) {
         if (shorts) return@LaunchedEffect
-        var waited = 0
-        while (!firstFrame && waited < 15000) {
-            delay(200); waited += 200
+        // 20055: the cover NEVER lifts on a timeout. The 15 s forced
+        // lift in 20046 is exactly how Guille still saw the grey play
+        // poster: a slow start outlived the timeout and the poster
+        // underneath was revealed. The cover is touch-transparent
+        // (no clickable), so native controls still receive taps
+        // through it; it only lifts on a real first frame of the
+        // largest video on the page (not a hidden preview), and it
+        // also reports real web playback for PiP/background gating.
+        while (true) {
+            delay(250)
             webView?.evaluateJavascript(
-                "(function(){var v=document.querySelector('video');" +
-                    "return !!(v&&!v.paused&&v.currentTime>0.05&&v.readyState>=3);})()",
-            ) { result -> if (result == "true") firstFrame = true }
+                "(function(){var best=null,area=0;" +
+                    "document.querySelectorAll('video').forEach(function(v){" +
+                    "var r=v.getBoundingClientRect();var a=r.width*r.height;" +
+                    "if(a>area){area=a;best=v;}});" +
+                    "var live=!!(best&&!best.paused&&best.currentTime>0.05&&" +
+                    "best.readyState>=3&&best.videoWidth>0);" +
+                    "return live?'live':(best&&!best.paused?'playing':'idle');})()",
+            ) { result ->
+                SoniqraVideoState.webPlaying.value =
+                    result == "\"live\"" || result == "\"playing\""
+                if (result == "\"live\"") firstFrame = true
+            }
         }
-        firstFrame = true
     }
     var customView by remember { mutableStateOf<android.view.View?>(null) }
     var customCallback by remember {
@@ -171,6 +186,7 @@ internal fun YouTubeWebPlayer(
             // Park the warm view instead of destroying it: engine, DNS,
             // TLS, cookies and the page's JS stay alive for the next
             // video, which is most of the ~10 s entry cost.
+            SoniqraVideoState.webPlaying.value = false
             webView?.let { SoniqraWebWarm.park(it) }
             webView = null
         }
@@ -315,6 +331,7 @@ internal fun YouTubeWebPlayer(
                         SoniqraShortsGamepad.webView = this
                     }
                     webView = this
+                    SoniqraWebWarm.active = this
                     tag = videoId
                     loadWatchPage(videoId, shorts)
                 }
@@ -345,6 +362,8 @@ internal fun YouTubeWebPlayer(
  */
 internal object SoniqraWebWarm {
     private var parked: WebView? = null
+    /** The WebView currently showing a video, for background/PiP. */
+    var active: WebView? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     fun warm(context: android.content.Context) {
@@ -366,6 +385,7 @@ internal object SoniqraWebWarm {
     }
 
     fun park(view: WebView) {
+        if (active === view) active = null
         view.evaluateJavascript(
             "document.querySelectorAll('video').forEach(function(v){v.pause();});",
             null,
@@ -672,7 +692,11 @@ private const val FILL_AND_UNMUTE_JS = """
       // clean black while it loads (20042).
       '#player,ytm-player,.player-container,.html5-video-player,' +
       '.ytp-cued-thumbnail-overlay{background:#000!important}' +
-      '.ytp-cued-thumbnail-overlay,.ytp-large-play-button{display:none!important}' +
+      '.ytp-cued-thumbnail-overlay,.ytp-large-play-button,' +
+      '.ytp-poster,.player-poster,.ytp-cued-thumbnail-overlay-image,' +
+      '#player [class*="poster"],.html5-video-player [class*="poster"],' +
+      'ytm-player [class*="poster"],.ytp-spinner{display:none!important;' +
+      'opacity:0!important;visibility:hidden!important}' +
       // The video element itself stays invisible (black behind it)
       // until it is really playing, so its grey poster can never
       // flash, not even for a second (20046).
@@ -687,9 +711,23 @@ private const val FILL_AND_UNMUTE_JS = """
     document.head.appendChild(css);
   }
   var startedAt = Date.now();
+  // Background playback (20055): the page pauses itself when it
+  // thinks it is hidden (app minimised / PiP / screen off). It is
+  // never hidden as far as the player is concerned.
+  try {
+    Object.defineProperty(document, 'hidden', {get: function(){ return false; }});
+    Object.defineProperty(document, 'visibilityState',
+      {get: function(){ return 'visible'; }});
+    document.addEventListener('visibilitychange',
+      function(e){ e.stopImmediatePropagation(); }, true);
+  } catch (e) {}
   function fix(){
     style();
     if (window.scrollY > 0) window.scrollTo(0, 0);
+    document.querySelectorAll(
+      '.ytp-cued-thumbnail-overlay,.ytp-large-play-button,' +
+      '#player [class*="poster"],.html5-video-player [class*="poster"]'
+    ).forEach(function(el){ el.style.display = 'none'; });
     var unmute = document.querySelector(
       '.ytp-unmute, button[aria-label*="Activar sonido" i], ' +
       'button[aria-label*="Unmute" i], button[aria-label*="sonido" i]');
@@ -721,7 +759,7 @@ private const val FILL_AND_UNMUTE_JS = """
       // every pause (native tap, download banner, audio focus) and
       // the video paused/resumed in an infinite cycle (20041).
       if (v.paused && !window.__soniqraUserPaused &&
-          Date.now() - startedAt < 20000) {
+          (Date.now() - startedAt < 20000 || window.__soniqraWasPlaying)) {
         var pr = v.play(); if (pr) pr.catch(function(){});
       }
     });

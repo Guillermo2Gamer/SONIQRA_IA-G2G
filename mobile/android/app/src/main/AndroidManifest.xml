@@ -125,6 +125,11 @@
       </intent-filter>
     </service>
 
+    <service
+      android:name="dev.sfg.orchard.mobile.playback.SoniqraVideoService"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
+
     <!-- Media buttons are sent by the system to Media3's receiver. It must remain exported. -->
     <receiver
       android:name="androidx.media3.session.MediaButtonReceiver"

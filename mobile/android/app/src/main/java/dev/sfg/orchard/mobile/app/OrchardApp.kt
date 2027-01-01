@@ -173,6 +173,15 @@ fun OrchardApp(viewModel: OrchardViewModel) {
     var playerCoverBounds by remember { mutableStateOf<Rect?>(null) }
     val dockCollapse = rememberDockCollapse()
     LaunchedEffect(route, searchOpen) { dockCollapse.collapsed = false }
+    // Floating PiP (20055): leaving Home while a video plays keeps it
+    // in the floating window over the new category/route.
+    LaunchedEffect(route) {
+        if (route != null && route != Routes.HOME &&
+            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.playingId.value != null
+        ) {
+            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.floating.value = true
+        }
+    }
 
     val chromeHidden = route == Routes.LOGIN || route == Routes.ACCOUNT_SWITCH || route == Routes.WELCOME ||
         route == Routes.SPOTIFY_LOGIN || route == Routes.APPLE_MUSIC_LOGIN
@@ -461,6 +470,28 @@ fun OrchardApp(viewModel: OrchardViewModel) {
                 // Sibling of the padded content rather than a child of it: the player is
                 // edge-to-edge and draws its own insets, and it has to paint over the pill
                 // it collapses into.
+                // Floating video PiP inside the app (20055), above
+                // content/chrome, below the full music player.
+                dev.sfg.orchard.mobile.ui.screens.SoniqraFloatingVideo(
+                    onResolveVideo = viewModel::resolveVideoStream,
+                    onExpand = {
+                        dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState
+                            .floating.value = false
+                        dev.sfg.orchard.mobile.ui.screens.SoniqraYouTubeTabState.current =
+                            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState
+                                .playingTab.value
+                        runCatching {
+                            dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilterState.current =
+                                dev.sfg.orchard.mobile.ui.screens.SoniqraHomeFilter.VIDEOS
+                        }
+                        navController.openTopLevel(Routes.HOME)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 118.dp)
+                        .zIndex(48f),
+                )
+
                 NowPlayingOverlay(
                     open = playerOpen,
                     onOpenChange = { playerOpen = it },

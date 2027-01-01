@@ -86,6 +86,17 @@ fun HomeScreen(data: HomeData) {
     // the other orientation's, and the page must not reload from zero.
     var videoFeed by dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.feed
     var videosLoading by dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.feedLoading
+    // Floating PiP on category change (20055): switching from Videos
+    // to Música/Podcasts/DJ IA keeps the video floating; back to
+    // Videos docks it inline again.
+    LaunchedEffect(homeFilter) {
+        if (dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.playingId.value != null) {
+            dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.floating.value =
+                homeFilter != SoniqraHomeFilter.VIDEOS ||
+                    dev.sfg.orchard.mobile.ui.screens.SoniqraYouTubeTabState.current !=
+                    dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.playingTab.value
+        }
+    }
     LaunchedEffect(homeFilter) {
         if (homeFilter == SoniqraHomeFilter.PODCASTS && podcastSuggestions.isEmpty()) {
             podcastSuggestions = actions.fetchPodcasts?.invoke().orEmpty()
