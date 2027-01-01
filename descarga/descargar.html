@@ -48,11 +48,32 @@ function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('soniqra-de
 async function idbGet(k){try{const db=await idb();return await new Promise((res,rej)=>{const q=db.transaction('partes').objectStore('partes').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)})}catch(e){return null}}
 async function idbPut(k,v){try{const db=await idb();await new Promise((res,rej)=>{const q=db.transaction('partes','readwrite').objectStore('partes').put(v,k);q.onsuccess=res;q.onerror=()=>rej(q.error)})}catch(e){}}
 async function idbKeys(){try{const db=await idb();return await new Promise((res,rej)=>{const q=db.transaction('partes').objectStore('partes').getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return[]}}
-async function idbClearOld(){try{const db=await idb();const keys=await idbKeys();const tx=db.transaction('partes','readwrite');for(const k of keys)if(!String(k).startsWith(SHA+':'))tx.objectStore('partes').delete(k)}catch(e){}}
+async function idbDelete(k){try{const db=await idb();await new Promise((res,rej)=>{const q=db.transaction('partes','readwrite').objectStore('partes').delete(k);q.onsuccess=res;q.onerror=()=>rej(q.error)})}catch(e){}}
+async function idbClearOld(){try{const db=await idb();const keys=await idbKeys();const tx=db.transaction('partes','readwrite');for(const k of keys){const m=String(k).match(/^([0-9a-f]{64}):(\d+)$/);if(!m||m[1]!==SHA||+m[2]>=PARTS.length)tx.objectStore('partes').delete(k)}}catch(e){}}
+async function idbClearCurrent(){try{const db=await idb();const keys=await idbKeys();const tx=db.transaction('partes','readwrite');for(const k of keys)if(String(k).startsWith(SHA+':'))tx.objectStore('partes').delete(k)}catch(e){}}
 async function keepAwake(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(downloading&&document.visibilityState==='visible')keepAwake()});
 window.addEventListener('beforeunload',e=>{if(downloading){e.preventDefault();e.returnValue='La descarga sigue en curso'}});
-function b64ToBytes(text){const bin=atob(text.replace(/\s+/g,''));const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes}
+function cleanB64(text){return typeof text==='string'?text.replace(/\s+/g,''):''}
+function validB64Part(text){const t=cleanB64(text);return t.length>0&&/^[A-Za-z0-9+/]+={0,2}$/.test(t)}
+function b64PartsToBytes(texts){
+  // Cada parte es un corte del base64 completo: su largo puede no ser múltiplo
+  // de 4, así que se arrastra el sobrante a la siguiente en vez de atob por parte.
+  const chunks=[];let carry='',total=0;
+  for(let idx=0;idx<texts.length;idx++){
+    const joined=carry+cleanB64(texts[idx]);
+    const usable=idx===texts.length-1?joined.length:joined.length-(joined.length%4);
+    carry=joined.slice(usable);
+    if(usable>0){
+      let bin;try{bin=atob(joined.slice(0,usable))}catch(e){throw new Error('Una parte descargada vino dañada. Toca de nuevo para bajarla otra vez.')}
+      const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      chunks.push(bytes);total+=bytes.length;
+    }
+  }
+  const apk=new Uint8Array(total);let offset=0;
+  for(const chunk of chunks){apk.set(chunk,offset);offset+=chunk.length}
+  return apk;
+}
 async function sha256Hex(bytes){if(!crypto?.subtle)return null;const d=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function checkResume(){
   try{await loadManifest();const keys=await idbKeys();const n=keys.filter(k=>String(k).startsWith(SHA+':')).length;
@@ -65,33 +86,33 @@ async function downloadApk(){
   try{
     setProgress(2,'Leyendo manifiesto fresco…');
     await loadManifest();await idbClearOld();
-    const chunks=new Array(PARTS.length);let done=0;
+    const texts=new Array(PARTS.length);let done=0,cleaned=0;
     const queue=PARTS.map((_,i)=>i);
     async function worker(){
       while(queue.length){
         const i=queue.shift();const key=SHA+':'+i;
-        let bytes=await idbGet(key);
-        if(!bytes){
+        let text=await idbGet(key);
+        if(text!==null&&!validB64Part(text)){await idbDelete(key);text=null;cleaned++}
+        if(!text){
           let lastErr=null;
-          for(let t=0;t<3&&!bytes;t++){
-            try{const res=await fetch(BASE+PARTS[i]+'?t='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('Falló la parte '+(i+1));bytes=b64ToBytes(await res.text())}catch(e){lastErr=e;await new Promise(r=>setTimeout(r,800*(t+1)))}
+          for(let t=0;t<3&&!text;t++){
+            try{const res=await fetch(BASE+PARTS[i]+'?t='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('Falló la parte '+(i+1));const got=cleanB64(await res.text());if(!validB64Part(got))throw new Error('La parte '+(i+1)+' vino dañada');text=got}catch(e){lastErr=e;await new Promise(r=>setTimeout(r,800*(t+1)))}
           }
-          if(!bytes)throw lastErr||new Error('Falló la parte '+(i+1));
-          await idbPut(key,bytes);
+          if(!text)throw lastErr||new Error('Falló la parte '+(i+1));
+          await idbPut(key,text);
         }
-        chunks[i]=bytes;done++;
+        texts[i]=text;done++;
         setProgress(5+(done/PARTS.length)*70,'Descargando… '+done+' de '+PARTS.length+' partes. No cierres esta página.');
       }
     }
     await Promise.all([worker(),worker(),worker(),worker()]);
-    let total=0;for(const c of chunks)total+=c.length;
-    const apk=new Uint8Array(total);let offset=0;
-    for(const chunk of chunks){apk.set(chunk,offset);offset+=chunk.length}
-    if(EXPECTED_SIZE&&total!==EXPECTED_SIZE)throw new Error('El tamaño no coincide. Intenta de nuevo en un minuto.');
-    if(apk[0]!==0x50||apk[1]!==0x4b)throw new Error('El archivo reconstruido no parece un APK');
+    if(cleaned)setProgress(76,'Limpié '+cleaned+' parte(s) guardada(s) dañada(s) y las bajé de nuevo. Juntando el APK…');
+    const apk=b64PartsToBytes(texts);
+    if(EXPECTED_SIZE&&apk.length!==EXPECTED_SIZE){await idbClearCurrent();throw new Error('El tamaño no coincidió, así que borré las partes guardadas. Toca de nuevo para bajarlas limpias.')}
+    if(apk[0]!==0x50||apk[1]!==0x4b){await idbClearCurrent();throw new Error('El archivo reconstruido no parece un APK. Borré las partes guardadas: toca de nuevo.')}
     setProgress(82,'Verificando SHA-256…');
     const hash=await sha256Hex(apk);
-    if(hash&&hash!==SHA)throw new Error('La huella no coincide. Intenta de nuevo en un minuto.');
+    if(hash&&hash!==SHA){await idbClearCurrent();throw new Error('La huella no coincidió, así que borré las partes guardadas. Toca de nuevo para bajarlas limpias.')}
     const blob=new Blob([apk],{type:'application/vnd.android.package-archive'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download='SONIQRA-IA.apk';document.body.appendChild(a);a.click();a.remove();
