@@ -159,9 +159,15 @@ fun TabletPlayerBody(
     // 0 centres the player column; 1 moves it left to make room for the pane.
     val split by animateFloatAsState(
         targetValue = if (panel != PlayerPanel.NONE) 1f else 0f,
-        animationSpec = tween(560, easing = FastOutSlowInEasing),
+        animationSpec = tween(700, easing = FastOutSlowInEasing),
         label = "TabletSplit",
     )
+    // Keep the lyrics backdrop alive while closing so the cover can come back forward.
+    var lyricsBackdrop by remember { mutableStateOf(false) }
+    LaunchedEffect(panel, split) {
+        if (panel == PlayerPanel.LYRICS) lyricsBackdrop = true
+        else if (panel == PlayerPanel.QUEUE || split < 0.01f) lyricsBackdrop = false
+    }
 
     // Controls fade after a few idle seconds while playing; any touch brings them back.
     var touches by remember { mutableIntStateOf(0) }
@@ -234,12 +240,52 @@ fun TabletPlayerBody(
                 val vertical = minOf(40.dp, maxHeight * 0.06f)
 
                 val landscapePlayer = maxWidth > maxHeight
-                if (panel == PlayerPanel.LYRICS) {
-                    // Lyrics: full blurred cover behind, controls left, lyrics right, no thumbnail.
-                    Box(Modifier.fillMaxSize().blur(48.dp)) {
+                val contentTop = if (panel == PlayerPanel.LYRICS) 8.dp else vertical
+                if (lyricsBackdrop && split > 0.001f) {
+                    // SONIQRA: al abrir la letra la carátula se va para atrás (se aleja,
+                    // se desenfoca y se oscurece) hasta quedar de fondo llenando toda la
+                    // pantalla, también la franja de arriba; al cerrar regresa al frente.
+                    Box(
+                        Modifier.fillMaxSize()
+                            .graphicsLayer {
+                                alpha = split
+                                val retreat = 1.14f - 0.14f * split
+                                scaleX = retreat
+                                scaleY = retreat
+                            }
+                            .blur((48f * split).dp),
+                    ) {
                         ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0, pixels = 1440)
                     }
-                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)))
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer { alpha = split }.background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.12f),
+                                0.45f to Color.Black.copy(alpha = 0.38f),
+                                1f to Color.Black.copy(alpha = 0.58f),
+                            ),
+                        ),
+                    )
+                    if (landscapePlayer && panel == PlayerPanel.LYRICS && split < 0.999f) {
+                        // The sharp cover itself recedes: smaller, blurrier, fading into the backdrop.
+                        Box(
+                            Modifier.align(Alignment.CenterStart)
+                                .padding(start = margin)
+                                .width(minOf(maxHeight - vertical * 2, maxWidth * 0.44f))
+                                .aspectRatio(1f)
+                                .graphicsLayer {
+                                    val retreat = 1f - 0.28f * split
+                                    scaleX = retreat
+                                    scaleY = retreat
+                                    alpha = 1f - split
+                                    translationX = -36f * split
+                                }
+                                .blur((18f * split).dp)
+                                .clip(RoundedCornerShape(24.dp)),
+                        ) {
+                            ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0, pixels = 1440)
+                        }
+                    }
                 }
                 if (landscapePlayer && panel == PlayerPanel.NONE && !staged) {
                     // Landscape: big cover left, title and controls right.
@@ -248,7 +294,16 @@ fun TabletPlayerBody(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(28.dp),
                     ) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.weight(1f).graphicsLayer {
+                                // Closing lyrics: the cover comes back forward as split falls.
+                                val retreat = 1f - 0.18f * split
+                                scaleX = retreat
+                                scaleY = retreat
+                                alpha = 1f - 0.35f * split
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             NowPlayingArtworkCard(
                                 track = track,
                                 incomingTrack = incomingTrack,
@@ -349,7 +404,8 @@ fun TabletPlayerBody(
                     }
                 } else
                 Column(
-                    modifier = Modifier.offset(x = columnX).width(column).fillMaxHeight().padding(vertical = vertical),
+                    modifier = Modifier.offset(x = columnX).width(column).fillMaxHeight()
+                        .padding(top = contentTop, bottom = vertical),
                     verticalArrangement = if (staged) Arrangement.Bottom else Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -372,6 +428,8 @@ fun TabletPlayerBody(
                     }
 
                     if (!staged && panel != PlayerPanel.LYRICS) Spacer(Modifier.height(24.dp))
+                    // Lyrics: controls rise toward the top so no empty strip is left above.
+                    if (panel == PlayerPanel.LYRICS) Spacer(Modifier.weight(0.22f))
                     ShrinkToFit {
                         Column(Modifier.fillMaxWidth()) {
                             dev.sfg.orchard.mobile.ui.components.SmartCrossfadeBadge(
@@ -455,6 +513,7 @@ fun TabletPlayerBody(
                             )
                         }
                     }
+                    if (panel == PlayerPanel.LYRICS) Spacer(Modifier.weight(0.78f))
                 }
 
                 if (split > 0.001f) {
@@ -463,7 +522,7 @@ fun TabletPlayerBody(
                             .offset(x = paneX + 70.dp * (1f - split))
                             .width(maxWidth - paneX - margin)
                             .fillMaxHeight()
-                            .padding(vertical = vertical)
+                            .padding(top = contentTop, bottom = vertical)
                             .padding(start = if (crease) CreaseGap else 0.dp)
                             .graphicsLayer { alpha = split }
                             .then(if (panel == PlayerPanel.QUEUE) Modifier.fadedEdges() else Modifier),
@@ -492,7 +551,7 @@ fun TabletPlayerBody(
                         } else {
                             PlayerLyrics(
                                 track = track, lyrics = lyrics, playing = playback.isPlaying,
-                                onSeek = onSeek, contentPadding = PaddingValues(vertical = 24.dp), accent = lyricAccent,
+                                onSeek = onSeek, contentPadding = PaddingValues(vertical = 12.dp), accent = lyricAccent,
                             )
                         }
                     }
