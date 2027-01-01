@@ -60,6 +60,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import dev.sfg.orchard.mobile.ui.motion.pressScale
 import dev.sfg.orchard.mobile.ui.motion.riseIn
 import dev.sfg.orchard.mobile.ui.components.ArtworkTile
@@ -79,6 +87,12 @@ fun DownloadsScreen(
     val completed = downloads.filter { it.status == DownloadStatus.COMPLETED }
     val active = downloads.filter { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
     val failed = downloads.filter { it.status == DownloadStatus.FAILED }
+    // SONIQRA 20054: a downloaded video plays in SONIQRA's own
+    // internal player, never in an external "Abrir con" app.
+    var playingVideo by remember { mutableStateOf<DownloadItem?>(null) }
+    playingVideo?.let { item ->
+        DownloadedVideoPlayer(item = item, onClose = { playingVideo = null })
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -125,30 +139,16 @@ fun DownloadsScreen(
                 )
             }
             items(completed, key = { "completed_${it.track.id}" }) { item ->
-                val context = LocalContext.current
                 DownloadedTrackRow(
                     modifier = Modifier.animateItem().riseIn(cascadeOnScroll = true),
                     item = item,
                     onPlay = {
                         // A downloaded video is one MP4 on disk: play
-                        // it offline instead of resolving a stream.
+                        // it offline in SONIQRA's own player (20054),
+                        // never via an external ACTION_VIEW chooser.
                         val file = java.io.File(item.filePath)
                         if (item.mimeType.startsWith("video/") && file.exists()) {
-                            runCatching {
-                                val uri = androidx.core.content.FileProvider.getUriForFile(
-                                    context,
-                                    context.packageName + ".provider",
-                                    file,
-                                )
-                                context.startActivity(
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                    ).setDataAndType(uri, "video/mp4")
-                                        .addFlags(
-                                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                                        ),
-                                )
-                            }.onFailure { onPlay(item.track) }
+                            playingVideo = item
                         } else {
                             onPlay(item.track)
                         }
@@ -306,6 +306,73 @@ internal fun DownloadingRow(
         Spacer(Modifier.width(8.dp))
         IconButton(onClick = onCancel) {
             Icon(Icons.Rounded.Delete, contentDescription = "Cancelar download", tint = CanopyColors.Muted)
+        }
+    }
+}
+
+
+@Composable
+private fun DownloadedVideoPlayer(item: DownloadItem, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember(item.filePath) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(context.applicationContext)
+            .build().apply {
+                setMediaItem(
+                    androidx.media3.common.MediaItem.fromUri(
+                        android.net.Uri.fromFile(java.io.File(item.filePath)),
+                    ),
+                )
+                prepare()
+                playWhenReady = true
+            }
+    }
+    DisposableEffect(player) {
+        onDispose {
+            player.stop()
+            player.release()
+        }
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    androidx.media3.ui.PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                        resizeMode =
+                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { view -> view.player = player },
+            )
+            Text(
+                item.track.title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(start = 64.dp, end = 16.dp, top = 18.dp),
+            )
+            Box(
+                Modifier.align(Alignment.TopStart)
+                    .padding(14.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable { onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("✕", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            }
         }
     }
 }
