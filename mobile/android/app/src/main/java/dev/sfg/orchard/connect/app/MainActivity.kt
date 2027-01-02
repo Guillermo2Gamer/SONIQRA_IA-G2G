@@ -98,8 +98,13 @@ class MainActivity : FragmentActivity() {
     // its own foreground service; this is only the video player.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // 20061: any open video (native or web fallback) goes to PiP
+        // when switching apps; gating on "already playing" lost the
+        // video whenever the page had paused itself (rotation).
         if (Build.VERSION.SDK_INT >= 26 &&
             (dev.sfg.orchard.mobile.ui.screens.soniqraVideoPlaying() ||
+                dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState
+                    .playingId.value != null ||
                 dev.sfg.orchard.mobile.ui.screens.soniqraShortsImmersive())
         ) {
             runCatching {

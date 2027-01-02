@@ -716,6 +716,15 @@ private const val FILL_AND_UNMUTE_JS = """
     css.id = 'soniqra-css';
     css.textContent =
       'html,body{margin:0!important;padding:0!important;background:#000!important;overflow-x:hidden!important}' +
+      // PiP window (20061): the watch page below the player is
+      // white; in the small floating window it showed as a white
+      // displaced page around the video. Everything is black and
+      // the below-player sections never render.
+      'ytm-app,#app,ytm-watch,ytm-watch-flexy,#page{background:#000!important}' +
+      'ytm-single-column-watch-next-results-renderer,' +
+      'ytm-item-section-renderer,ytm-comments-entry-point-header-renderer,' +
+      '#related,#comments,ytm-engagement-panel-section-list-renderer' +
+      '{display:none!important}' +
       'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar,' +
       'ytm-header-bar,header,#masthead,.mobile-topbar-header{display:none!important}' +
       // No white strip, no grey play poster before the video starts:
@@ -1016,6 +1025,8 @@ private const val RESIZE_RESUME_JS = """
     try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     try { window.dispatchEvent(new Event('orientationchange')); } catch (e) {}
     if (window.scrollY > 0) window.scrollTo(0, 0);
+    document.documentElement.style.background = '#000';
+    if (document.body) document.body.style.background = '#000';
     var shorts = location.pathname.indexOf('/shorts/') >= 0;
     var playerEl = document.querySelector(
       '.html5-video-player,#player,ytm-player,.player-container');

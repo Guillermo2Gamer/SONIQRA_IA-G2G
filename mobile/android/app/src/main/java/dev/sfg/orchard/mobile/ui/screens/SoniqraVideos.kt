@@ -145,7 +145,12 @@ internal fun soniqraVideoPlaying(): Boolean =
         (SoniqraPlayerState.player?.let {
             it.playWhenReady &&
                 it.playbackState != androidx.media3.common.Player.STATE_ENDED
-        } == true || SoniqraVideoState.webPlaying.value)
+        } == true || SoniqraVideoState.webPlaying.value ||
+            // Web fallback open (20061): switching apps must enter
+            // PiP/background even if the page momentarily reports
+            // paused (rotation pause made webPlaying false and the
+            // video simply died when Guille changed app).
+            SoniqraPlayerState.showEmbed.value)
 
 /**
  * YouTube space, separate from YouTube Music. The single "YouTube" title and
@@ -1544,9 +1549,12 @@ private fun NativeVideoPlayer(
     // closed, instead of Android killing a bare ExoPlayer.
     LaunchedEffect(player) {
         while (true) {
-            val active = player.playWhenReady &&
+            val active = (player.playWhenReady &&
                 player.playbackState != androidx.media3.common.Player.STATE_ENDED &&
-                !showEmbed
+                !showEmbed) ||
+                // Web fallback also needs the foreground service, or
+                // Android kills the sound when switching apps (20061).
+                (showEmbed && SoniqraVideoState.playingId.value != null)
             dev.sfg.orchard.mobile.playback.SoniqraVideoService
                 .setActive(context, active)
             kotlinx.coroutines.delay(1000)
