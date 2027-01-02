@@ -224,6 +224,33 @@ fun TabletPlayerBody(
                 modifier = Modifier.graphicsLayer { alpha = stageAlpha },
             )
         }
+        if (lyricsBackdrop && split > 0.001f) {
+            // SONIQRA: el fondo de la letra llena TODA la pantalla, también detrás de la
+            // manija superior y la zona de barras del sistema. Antes vivía dentro de la
+            // columna, debajo de la manija, y eso dejaba una franja gris con una línea
+            // dura que no se integraba con la carátula borrosa.
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        alpha = split
+                        val retreat = 1.14f - 0.14f * split
+                        scaleX = retreat
+                        scaleY = retreat
+                    }
+                    .blur((48f * split).dp),
+            ) {
+                ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0, pixels = 1440)
+            }
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = split }.background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.12f),
+                        0.45f to Color.Black.copy(alpha = 0.38f),
+                        1f to Color.Black.copy(alpha = 0.58f),
+                    ),
+                ),
+            )
+        }
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             PlayerTopHandle(onDismiss = onBack, modifier = modifier.graphicsLayer { alpha = chrome })
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -242,30 +269,8 @@ fun TabletPlayerBody(
                 val landscapePlayer = maxWidth > maxHeight
                 val contentTop = if (panel == PlayerPanel.LYRICS) 8.dp else vertical
                 if (lyricsBackdrop && split > 0.001f) {
-                    // SONIQRA: al abrir la letra la carátula se va para atrás (se aleja,
-                    // se desenfoca y se oscurece) hasta quedar de fondo llenando toda la
-                    // pantalla, también la franja de arriba; al cerrar regresa al frente.
-                    Box(
-                        Modifier.fillMaxSize()
-                            .graphicsLayer {
-                                alpha = split
-                                val retreat = 1.14f - 0.14f * split
-                                scaleX = retreat
-                                scaleY = retreat
-                            }
-                            .blur((48f * split).dp),
-                    ) {
-                        ArtworkTile(track.artworkUrl, track.title, Modifier.fillMaxSize(), 0, pixels = 1440)
-                    }
-                    Box(
-                        Modifier.fillMaxSize().graphicsLayer { alpha = split }.background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.12f),
-                                0.45f to Color.Black.copy(alpha = 0.38f),
-                                1f to Color.Black.copy(alpha = 0.58f),
-                            ),
-                        ),
-                    )
+                    // El fondo borroso ya se dibuja a pantalla completa arriba (detrás de
+                    // la manija); aquí solo queda la carátula nítida alejándose.
                     if (landscapePlayer && panel == PlayerPanel.LYRICS && split < 0.999f) {
                         // The sharp cover itself recedes: smaller, blurrier, fading into the backdrop.
                         Box(

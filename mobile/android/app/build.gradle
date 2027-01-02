@@ -88,7 +88,7 @@ android {
         applicationId = 'com.guillermo2g.soniqraia'
         minSdk = orchardMinSdk
         targetSdk = 36
-        versionCode = 20058
+        versionCode = 20059
         versionName = '1.0.0'
         buildConfigField 'String', 'CODENAME', '"Macros Reattempts"'
         // The upstream updater points at Orchard releases, whose APK has a
