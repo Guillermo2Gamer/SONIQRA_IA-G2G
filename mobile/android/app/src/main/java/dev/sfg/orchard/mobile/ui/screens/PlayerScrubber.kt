@@ -76,6 +76,8 @@ import dev.sfg.orchard.mobile.ui.components.rememberPlayheadTick
 import dev.sfg.orchard.mobile.ui.components.rememberRainbowBrush
 import dev.sfg.orchard.mobile.ui.components.rememberTransitionGlow
 import dev.sfg.orchard.mobile.ui.components.transitionStyleLabel
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
+import dev.sfg.orchard.mobile.ui.theme.legibleOnDarkChrome
 import kotlin.math.abs
 
 /** A seek the player has not reported back yet; shown so the bar does not snap back meanwhile. */
@@ -108,6 +110,8 @@ fun PlayerScrubber(
     // The scrubber ends where the mix starts: the tail after it belongs to the next song.
     val markerEnd = marker?.startMs
     val glow = rememberTransitionGlow(mixProgress ?: 0f)
+    // SONIQRA 20058: music progress bar in neon cover/accent colour, with glow.
+    val neon = LocalAccent.current.legibleOnDarkChrome()
     // Only spun up during a mix; an idle infinite transition would redraw the app every vsync.
     val rainbow = if (glow > 0.01f) rememberRainbowBrush() else null
 
@@ -213,6 +217,7 @@ fun PlayerScrubber(
                         thumbPx = thumbRadius.value.toPx(),
                         rainbow = rainbow,
                         glow = glow,
+                        neon = neon,
                     )
                 },
         )
@@ -299,6 +304,7 @@ private fun DrawScope.drawScrubberTrack(
     thumbPx: Float,
     rainbow: Brush?,
     glow: Float,
+    neon: Color,
 ) {
     val top = (size.height - heightPx) / 2f
     val radius = CornerRadius(heightPx / 2f)
@@ -311,22 +317,24 @@ private fun DrawScope.drawScrubberTrack(
         alpha = alpha,
     )
 
-    // Stacked translucent bands stand in for a blur: cheap enough to draw every tick of a mix.
+    // SONIQRA 20058: neon glow bands under the played fill (music bar, not video).
+    if (played > 0f) {
+        for (step in 1..3) bar(playedWidth, SolidColor(neon), alpha = 0.20f / step, grow = step * 2.5.dp.toPx())
+    }
     if (rainbow != null) {
         for (step in 1..3) bar(playedWidth, rainbow, alpha = glow * 0.22f, grow = step * 3.dp.toPx())
     }
     bar(size.width, SolidColor(TrackIdle))
-    if (buffered > 0f) bar(size.width * buffered, SolidColor(TrackBuffered))
+    if (buffered > 0f) bar(size.width * buffered, SolidColor(neon.copy(alpha = 0.35f)))
     if (played > 0f) {
-        bar(playedWidth, SolidColor(Color.White))
-        // Rainbow rides over the white fill so the bar keeps its normal colour the instant the mix ends.
+        bar(playedWidth, Brush.horizontalGradient(listOf(Color.White, neon, neon)))
         if (rainbow != null) bar(playedWidth, rainbow, alpha = glow)
     }
-    if (thumbPx > 0.5f) {
-        val centre = Offset(playedWidth, size.height / 2f)
-        drawCircle(Color.Black.copy(alpha = 0.25f), thumbPx + 1.5.dp.toPx(), centre)
-        drawCircle(Color.White, thumbPx, centre)
-    }
+    // Glowing playhead dot even at rest, so the neon reads like the video bar.
+    val centre = Offset(playedWidth.coerceIn(3.dp.toPx(), size.width - 3.dp.toPx()), size.height / 2f)
+    drawCircle(neon.copy(alpha = 0.35f), maxOf(thumbPx, 5.dp.toPx()), centre)
+    drawCircle(neon, maxOf(thumbPx, 3.dp.toPx()), centre)
+    drawCircle(Color.White, maxOf(thumbPx * 0.55f, 1.6.dp.toPx()), centre)
 }
 
 private val TrackIdle = Color.White.copy(alpha = 0.20f)

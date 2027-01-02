@@ -186,7 +186,7 @@ private fun TransportPill(
         onClick = onClick,
         enabled = enabled,
         shape = PillShape,
-        color = if (enabled) ControlSurface else ControlSurface.copy(alpha = 0.5f),
+        color = if (enabled) ControlSurface else ControlSurface.copy(alpha = 0.20f),
         contentColor = Color.White.copy(alpha = if (enabled) 1f else 0.35f),
         interactionSource = interactionSource,
         modifier = modifier.height(PILL_HEIGHT),
@@ -214,7 +214,7 @@ private fun PlayPill(
         color = Color.Transparent,
         contentColor = Color.White,
         interactionSource = interactionSource,
-        modifier = modifier.height(PILL_HEIGHT).coverFill(PillShape, COVER_FILL_ACTIVE, if (enabled) 1f else 0.5f),
+        modifier = modifier.height(PILL_HEIGHT).coverFill(PillShape, COVER_FILL_ACTIVE, if (enabled) 0.62f else 0.32f),
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (isBuffering) {

@@ -113,7 +113,7 @@ internal fun UpdateDownloadingDialog(state: UpdateState.Downloading, onDismiss: 
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    "Descargando update",
+                    "Descargando actualización",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = CanopyColors.Text,
                 )
@@ -129,7 +129,7 @@ internal fun UpdateDownloadingDialog(state: UpdateState.Downloading, onDismiss: 
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    "The installer will open automatically when finished. You can continue listening to music in the background.",
+                    "Se descarga dentro de SONIQRA, sin otra app. Al terminar se abre el instalador y se instala encima, sin perder tus datos.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                     color = CanopyColors.Muted,
                     modifier = Modifier.fillMaxWidth(),
@@ -138,12 +138,19 @@ internal fun UpdateDownloadingDialog(state: UpdateState.Downloading, onDismiss: 
                 Spacer(Modifier.height(18.dp))
 
                 LinearProgressIndicator(
+                    progress = { state.percent / 100f },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(CircleShape),
                     color = LocalAccent.current,
                     trackColor = CanopyColors.Canvas,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "${state.percent}%",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = LocalAccent.current,
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -156,7 +163,7 @@ internal fun UpdateDownloadingDialog(state: UpdateState.Downloading, onDismiss: 
                         .height(44.dp),
                 ) {
                     Text(
-                        "Hide",
+                        "Ocultar",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = CanopyColors.Muted,
                     )

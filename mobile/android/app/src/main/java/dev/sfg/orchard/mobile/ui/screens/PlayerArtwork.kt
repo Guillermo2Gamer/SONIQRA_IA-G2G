@@ -69,6 +69,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import dev.sfg.orchard.mobile.model.Track
 import dev.sfg.orchard.mobile.ui.components.AnimatedArtworkVideo
 import dev.sfg.orchard.mobile.ui.components.KawarpArtworkBackdrop
@@ -151,6 +153,19 @@ fun FullBleedPlayerBackdrop(
         label = "PaletteAccent",
     )
 
+    // SONIQRA 20058: cover sound waves — expanding rings in the cover's own
+    // colours while playing, plus a gentle zoom/stretch pulse on the art.
+    val waveTransition = rememberInfiniteTransition(label = "CoverSoundWaves")
+    val wavePhase by waveTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Restart),
+        label = "CoverWavePhase",
+    )
+    val coverPulse by waveTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+        label = "CoverPulse",
+    )
     val currentVideo = track.animatedArtworkVerticalUrl.ifBlank { track.animatedArtworkUrl }
     val currentRich = !warpedArtworkEnabled && animatedArtworkEnabled && currentVideo.isNotBlank()
     val glass = LocalGlassScene.current
@@ -326,8 +341,8 @@ fun FullBleedPlayerBackdrop(
                             // filling the frame behind it rather than sliding over it.
                             .zIndex(if (isArriving) 0f else 1f)
                             .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
+                                scaleX = scale * if (isPlaying) 1f + 0.018f * coverPulse else 1f
+                                scaleY = scale * if (isPlaying) 1f + 0.030f * coverPulse else 1f
                                 shape = RoundedCornerShape(cornerRadius.dp)
                                 clip = cornerRadius > 0.5f
                             },
@@ -379,6 +394,25 @@ fun FullBleedPlayerBackdrop(
                     }
                 }
             }
+        }
+        if (isPlaying) {
+            // Expanding sound-wave rings tinted from the cover palette.
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val centre = Offset(size.width / 2f, size.height * 0.38f)
+                    val maxR = size.maxDimension * 0.62f
+                    for (i in 0..2) {
+                        val f = (wavePhase + i / 3f) % 1f
+                        val colour = if (i % 2 == 0) animatedAccent else animatedBottom
+                        drawCircle(
+                            color = colour.copy(alpha = 0.20f * (1f - f)),
+                            radius = maxR * f,
+                            center = centre,
+                            style = Stroke(width = (2.5f - 1.5f * f).dp.toPx()),
+                        )
+                    }
+                },
+            )
         }
     }
 }

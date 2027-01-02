@@ -62,9 +62,9 @@ import dev.sfg.orchard.mobile.model.RepeatMode
 internal val DockHeight = 56.dp
 private val DockInset = 4.dp
 /** Resting fill for the player's transport and dock controls. */
-internal val ControlSurface = Color(0xFF2D2A25)
+internal val ControlSurface = Color(0xFF2D2A25).copy(alpha = 0.38f) // SONIQRA 20058: translucent bottom bars
 internal val DockContent = Color(0xFF0E1520)
-internal val DockHighlight = Color.White.copy(alpha = 0.92f)
+internal val DockHighlight = Color.White.copy(alpha = 0.55f)
 
 /**
  * Bottom dock: one capsule that switches between lyrics, the cover and the queue, plus a button
@@ -115,7 +115,7 @@ internal fun PlayerDock(
             modifier = Modifier
                 .size(DockHeight)
                 .then(
-                    if (trayOpen) Modifier.coverFill(CircleShape, COVER_FILL_ACTIVE)
+                    if (trayOpen) Modifier.coverFill(CircleShape, COVER_FILL_ACTIVE, alpha = 0.62f)
                     else Modifier.clip(CircleShape).background(ControlSurface),
                 )
                 .clip(CircleShape)
@@ -165,7 +165,7 @@ private fun DockTabs(
             Modifier
                 .offset(x = slot * position)
                 .size(width = slot, height = DockHeight - DockInset * 2)
-                .coverFill(CircleShape, COVER_FILL_ACTIVE),
+                .coverFill(CircleShape, COVER_FILL_ACTIVE, alpha = 0.62f),
         )
         Row(Modifier.fillMaxWidth()) {
             DockTab(selected == 0, "Lyrics", onLyrics, Modifier.weight(1f)) { tint ->

@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Base64
 import java.io.File
+import java.io.SequenceInputStream
+import java.util.Collections
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -32,13 +35,15 @@ data class MobileUpdateMetadata(
     val sha256: String = "",
     val publishedAt: String = "",
     val releaseNotes: String = "",
+    val parts: List<String> = emptyList(),
+    val size: Long = 0L,
 )
 
 /** What the update flow is currently doing, for the in-app prompt to render. */
 sealed interface UpdateState {
     data object Idle : UpdateState
     data class Available(val metadata: MobileUpdateMetadata) : UpdateState
-    data class Downloading(val version: String) : UpdateState
+    data class Downloading(val version: String, val percent: Int = 0) : UpdateState
     data class Failed(val version: String, val reason: String) : UpdateState
     data class ReadyToInstall(val version: String) : UpdateState
 }
@@ -136,12 +141,16 @@ class UpdateManager(
         fun parseSoniqraManifest(jsonString: String): MobileUpdateMetadata {
             val json = JSONObject(jsonString)
             val code = json.optInt("versionCode", 0)
+            val partsArray = json.optJSONArray("parts")
+            val parts = if (partsArray == null) emptyList() else List(partsArray.length()) { partsArray.optString(it) }.filter { it.isNotBlank() }
             return MobileUpdateMetadata(
                 version = if (code > 0) code.toString() else json.optString("version", ""),
                 versionCode = code,
                 apkUrl = "https://guillermo2gamer.github.io/SONIQRA_IA-G2G/descarga/descargar.html?v=$code",
                 sha256 = json.optString("sha256", ""),
                 releaseNotes = json.optString("releaseNotes", "Nueva versión de SONIQRA IA lista para descargar e instalar encima, sin perder tus datos."),
+                parts = parts,
+                size = json.optLong("size", 0L),
             )
         }
 
@@ -266,86 +275,70 @@ class UpdateManager(
     }
 
     fun downloadAndInstallUpdate(metadata: MobileUpdateMetadata) {
-        // SONIQRA updates ship as split parts; the SONIQRA Descargas app
-        // downloads them in background, resumes, verifies SHA-256 and
-        // installs over the top. Fall back to the download page.
-        val launch = context.packageManager.getLaunchIntentForPackage("com.guillermo2g.soniqraactualizador")
-        if (launch != null) {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(launch)
-            mutableState.value = UpdateState.Idle
-            return
-        }
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, metadata.apkUrl.toUri())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-        mutableState.value = UpdateState.Idle
-        return
-        @Suppress("UNREACHABLE_CODE")
-        val version = metadata.version
-        // The published asset is not always named the way we would guess (it is "Orchard-x.y.z.apk",
-        // not "orchard-x.y.z.apk"), so honour the URL the manifest gives us. Guessing produced a 404
-        // whose HTML body got saved as the .apk, which is why installs failed to parse.
-        val apkUrl = metadata.apkUrl.ifBlank { "$baseUrl/Orchard-$version.apk" }
-        val fileName = "Orchard-$version.apk"
-        val destination = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
-
-        if (destination.exists()) destination.delete()
-
-        mutableState.value = UpdateState.Downloading(version)
-
-        val request = DownloadManager.Request(apkUrl.toUri())
-            .setTitle("Orchard Update")
-            .setDescription("Downloading version $version")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationUri(Uri.fromFile(destination))
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(true)
-
-        val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val downloadId = downloadManager.enqueue(request)
-
-        val onComplete = object : BroadcastReceiver() {
-            override fun onReceive(ctxt: Context, intent: Intent) {
-                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
-                if (id != downloadId) return
-                context.unregisterReceiver(this)
-
-                // ACTION_DOWNLOAD_COMPLETE fires for failures too. Handing a failed download to
-                // the installer is what produced "problem parsing the package".
-                val status = downloadManager.query(DownloadManager.Query().setFilterById(downloadId))
-                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.statusOf() else null }
-
-                if (status != DownloadManager.STATUS_SUCCESSFUL) {
-                    Log.w(TAG, "Update download failed for $version (status=$status)")
-                    destination.delete()
-                    mutableState.value = UpdateState.Failed(version, "The download did not complete.")
-                    return
+        // SONIQRA 20058: integrated update, inside SONIQRA itself — no separate
+        // Descargas app, no browser page. Downloads the split base64 parts,
+        // resumes finished parts, decodes them as ONE continuous stream
+        // (each part is a cut of the whole base64, length not multiple of 4),
+        // verifies size + SHA-256 and opens the installer over the top.
+        mutableState.value = UpdateState.Downloading(metadata.version, 0)
+        thread {
+            try {
+                val meta = if (metadata.parts.isNotEmpty()) metadata
+                    else fetchStableUpdateMetadata()?.takeIf { it.versionCode == metadata.versionCode } ?: metadata
+                require(meta.parts.isNotEmpty()) { "Manifiesto sin partes" }
+                val dir = File(context.cacheDir, "soniqra-update/${meta.sha256.take(16)}").apply { mkdirs() }
+                // Drop stale versions' parts.
+                dir.parentFile?.listFiles()?.filter { it != dir }?.forEach { it.deleteRecursively() }
+                meta.parts.forEachIndexed { index, name ->
+                    val done = File(dir, name)
+                    if (!done.exists() || done.length() == 0L) {
+                        val tmp = File(dir, "$name.part")
+                        var lastError: Exception? = null
+                        for (attempt in 1..4) {
+                            try {
+                                val conn = URL("$baseUrl/$name").openConnection() as HttpURLConnection
+                                conn.connectTimeout = 15000; conn.readTimeout = 60000
+                                conn.useCaches = false
+                                conn.setRequestProperty("Cache-Control", "no-cache")
+                                val existing = if (tmp.exists()) tmp.length() else 0L
+                                if (existing > 0) conn.setRequestProperty("Range", "bytes=$existing-")
+                                val code = conn.responseCode
+                                check(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) { "HTTP $code" }
+                                val append = code == HttpURLConnection.HTTP_PARTIAL && existing > 0
+                                conn.inputStream.use { input ->
+                                    java.io.FileOutputStream(tmp, append).use { out -> input.copyTo(out, 64 * 1024) }
+                                }
+                                lastError = null; break
+                            } catch (e: Exception) { lastError = e; Thread.sleep(800L * attempt) }
+                        }
+                        if (lastError != null) throw lastError
+                        check(tmp.renameTo(done)) { "No se pudo guardar la parte ${index + 1}" }
+                    }
+                    mutableState.value = UpdateState.Downloading(
+                        meta.version, ((index + 1) * 100 / meta.parts.size).coerceIn(0, 99),
+                    )
                 }
-
-                if (metadata.sha256.isNotBlank()) {
-                    val actual = sha256Of(destination)
-                    if (!actual.equals(metadata.sha256, ignoreCase = true)) {
-                        Log.w(TAG, "Update checksum mismatch for $version: expected ${metadata.sha256}, got $actual")
-                        destination.delete()
-                        mutableState.value =
-                            UpdateState.Failed(version, "The downloaded file did not match its checksum.")
-                        return
+                val apk = File(dir, "SONIQRA-IA-${meta.version}.apk")
+                val streams = Collections.enumeration(meta.parts.map { File(dir, it).inputStream() })
+                android.util.Base64InputStream(SequenceInputStream(streams), Base64.DEFAULT).use { input ->
+                    apk.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
+                }
+                if (meta.size > 0) check(apk.length() == meta.size) { "Tamaño no coincide" }
+                if (meta.sha256.isNotBlank()) {
+                    check(sha256Of(apk).equals(meta.sha256, ignoreCase = true)) {
+                        dir.deleteRecursively(); "Huella no coincide; vuelve a tocar descargar"
                     }
                 }
-
-                mutableState.value = UpdateState.ReadyToInstall(version)
-                installApk(destination)
+                mutableState.value = UpdateState.ReadyToInstall(meta.version)
+                installApk(apk)
+            } catch (e: Exception) {
+                Log.w(TAG, "Integrated update failed: ${e.message}")
+                mutableState.value = UpdateState.Failed(
+                    metadata.version,
+                    "No se pudo descargar dentro de SONIQRA (${e.message ?: "error"}). Toca de nuevo: reanuda donde iba.",
+                )
             }
         }
-
-        ContextCompat.registerReceiver(
-            context, onComplete, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            ContextCompat.RECEIVER_EXPORTED,
-        )
     }
 
     private fun Cursor.statusOf(): Int =

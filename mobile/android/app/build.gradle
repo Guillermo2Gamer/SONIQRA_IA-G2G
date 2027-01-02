@@ -88,13 +88,13 @@ android {
         applicationId = 'com.guillermo2g.soniqraia'
         minSdk = orchardMinSdk
         targetSdk = 36
-        versionCode = 20057
+        versionCode = 20058
         versionName = '1.0.0'
         buildConfigField 'String', 'CODENAME', '"Macros Reattempts"'
         // The upstream updater points at Orchard releases, whose APK has a
         // different package and signing key. Keep it off until SONIQRA IA has
         // its own release channel.
-        buildConfigField 'boolean', 'UPDATER_ENABLED', 'false'
+        buildConfigField 'boolean', 'UPDATER_ENABLED', 'true'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -154,7 +154,7 @@ android {
             applicationIdSuffix = '.debug'
             versionNameSuffix = ''
             resValue 'string', 'app_name', 'SONIQRA IA'
-            buildConfigField 'boolean', 'UPDATER_ENABLED', 'false'
+            buildConfigField 'boolean', 'UPDATER_ENABLED', 'true'
             ndk {
                 abiFilters += orchardDebugAbis
             }

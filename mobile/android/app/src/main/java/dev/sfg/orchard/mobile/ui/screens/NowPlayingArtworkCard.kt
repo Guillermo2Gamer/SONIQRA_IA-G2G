@@ -59,6 +59,10 @@ import kotlin.math.sin
 import dev.sfg.orchard.mobile.model.Track
 import dev.sfg.orchard.mobile.ui.components.AnimatedArtworkVideo
 import dev.sfg.orchard.mobile.ui.components.RemoteArtwork
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import dev.sfg.orchard.mobile.ui.theme.LocalAccent
 
 /**
  * Centered square artwork card supporting intelligent dual-deck Adaptive mix
@@ -80,6 +84,19 @@ fun NowPlayingArtworkCard(
     instantTrackChange: Boolean = false,
 ) {
     val density = LocalDensity.current
+    // SONIQRA 20058: sound-wave rings + zoom/stretch pulse while playing.
+    val waveTransition = rememberInfiniteTransition(label = "CoverWaves")
+    val wavePhase by waveTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Restart),
+        label = "CoverWavePhase",
+    )
+    val coverPulse by waveTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+        label = "CoverPulse",
+    )
+    val waveColour = LocalAccent.current
     val progress = transitionProgress.coerceIn(0f, 1f)
     val outTrack = outgoingTrack ?: track
     val inTrack = incomingTrack
@@ -245,6 +262,12 @@ fun NowPlayingArtworkCard(
                     .fillMaxHeight()
                     .aspectRatio(1f)
                     .onGloballyPositioned { onArtworkBounds?.invoke(it.boundsInRoot()) }
+                    .graphicsLayer {
+                        if (isPlaying) {
+                            scaleX = 1f + 0.018f * coverPulse
+                            scaleY = 1f + 0.030f * coverPulse
+                        }
+                    }
                     .shadow(
                         elevation = 24.dp,
                         shape = RoundedCornerShape(22.dp),
@@ -252,7 +275,22 @@ fun NowPlayingArtworkCard(
                         ambientColor = Color.Black.copy(alpha = 0.35f),
                     )
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF181A1B)),
+                    .background(Color(0xFF181A1B))
+                    .drawWithContent {
+                        drawContent()
+                        if (isPlaying) {
+                            val centre = Offset(size.width / 2f, size.height / 2f)
+                            for (i in 0..2) {
+                                val f = (wavePhase + i / 3f) % 1f
+                                drawCircle(
+                                    color = waveColour.copy(alpha = 0.22f * (1f - f)),
+                                    radius = size.maxDimension * 0.62f * f,
+                                    center = centre,
+                                    style = Stroke(width = (2.5f - 1.5f * f).dp.toPx()),
+                                )
+                            }
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 RemoteArtwork(
