@@ -32,6 +32,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -176,6 +178,18 @@ internal fun YouTubeWebPlayer(
             }
         }
     }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(boxSize) {
+        if (boxSize == IntSize.Zero) return@LaunchedEffect
+        // Rotation (20061): the page kept the landscape player size
+        // (video small and centred in portrait) and paused itself;
+        // the pause watcher then marked it as the user's pause, so
+        // nothing ever resumed it. On every size change, force a
+        // relayout at the new size and resume unless the user had
+        // explicitly paused before rotating.
+        delay(120)
+        webView?.evaluateJavascript(RESIZE_RESUME_JS, null)
+    }
     var customView by remember { mutableStateOf<android.view.View?>(null) }
     var customCallback by remember {
         mutableStateOf<WebChromeClient.CustomViewCallback?>(null)
@@ -212,6 +226,7 @@ internal fun YouTubeWebPlayer(
     }
     Box(
         modifier
+            .onSizeChanged { if (it != boxSize) boxSize = it }
             .then(if (shorts) Modifier else Modifier.clip(RoundedCornerShape(14.dp)))
             .background(Color.Black)
             .then(
@@ -340,13 +355,7 @@ internal fun YouTubeWebPlayer(
                         // never reload (that lost position and showed
                         // black); just resume unless user paused.
                         onResume()
-                        evaluateJavascript(
-                            "(function(){document.querySelectorAll('video')" +
-                                ".forEach(function(v){if(v.paused&&" +
-                                "!window.__soniqraUserPaused){" +
-                                "var p=v.play();if(p)p.catch(function(){});}});})()",
-                            null,
-                        )
+                        evaluateJavascript(RESIZE_RESUME_JS, null)
                     }
                 }
             },
@@ -626,6 +635,7 @@ private const val TOUCH_JS = """
       var pr = v.play(); if (pr) pr.catch(function(){});
     } else {
       window.__soniqraUserPaused = true;
+      window.__soniqraLastUserAction = Date.now();
       v.pause();
     }
   }
@@ -731,6 +741,19 @@ private const val FILL_AND_UNMUTE_JS = """
     document.head.appendChild(css);
   }
   var startedAt = Date.now();
+  // A pause only counts as the USER's pause when a real user action
+  // (tap/click/key, or our own toggle scripts) happened just before
+  // it. Rotation, detach/re-attach, PiP and the page itself also
+  // pause the video; marking those as user pauses (the old watcher
+  // did) left it paused forever after rotating (20061).
+  if (!window.__soniqraUserActionWatch) {
+    window.__soniqraUserActionWatch = 1;
+    ['touchend','click','keydown'].forEach(function(ev){
+      document.addEventListener(ev, function(){
+        window.__soniqraLastUserAction = Date.now();
+      }, true);
+    });
+  }
   // Background playback (20055): the page pauses itself when it
   // thinks it is hidden (app minimised / PiP / screen off). It is
   // never hidden as far as the player is concerned.
@@ -760,11 +783,15 @@ private const val FILL_AND_UNMUTE_JS = """
           window.__soniqraUserPaused = false;
         });
         v.addEventListener('pause', function(){
-          // Pausing after real playback is the user's pause:
-          // autoplay help must never undo it (20050: the native
-          // pause button resumed instantly inside 20 s).
+          // Only an explicit pause is the user's (20050: the native
+          // pause button must stay paused). A pause with no user
+          // action just before it is rotation/detach/page: clear the
+          // flag so the fix loop below resumes it (20061).
           if (window.__soniqraWasPlaying && !window.__soniqraInAd &&
-              !v.ended) window.__soniqraUserPaused = true;
+              !v.ended) {
+            window.__soniqraUserPaused =
+              Date.now() - (window.__soniqraLastUserAction || 0) < 1200;
+          }
         });
       }
       if (window.__soniqraInAd) return;
@@ -774,6 +801,24 @@ private const val FILL_AND_UNMUTE_JS = """
       v.style.background = '#000';
       if (!v.paused && v.currentTime > 0.05 && v.readyState >= 3) {
         v.classList.add('soniqra-live');
+      }
+      // Size bug after rotating (20061): the video element kept its
+      // landscape box, small and centred inside the portrait player
+      // while the controls spanned full width. If the picture is
+      // much narrower than its player, stretch the element back to
+      // the full player box (contain: no distortion).
+      var playerEl = document.querySelector(
+        '.html5-video-player,#player,ytm-player,.player-container');
+      if (playerEl) {
+        var pr2 = playerEl.getBoundingClientRect();
+        var vr = v.getBoundingClientRect();
+        if (pr2.width > 0 && vr.width > 0 && vr.width < pr2.width * 0.92) {
+          v.style.setProperty('width', '100%', 'important');
+          v.style.setProperty('height', '100%', 'important');
+          v.style.setProperty('left', '0', 'important');
+          v.style.setProperty('top', '0', 'important');
+          v.style.setProperty('object-fit', 'contain', 'important');
+        }
       }
       // Autoplay help only at the start. Forcing play forever fought
       // every pause (native tap, download banner, audio focus) and
@@ -802,6 +847,14 @@ private const val UNMUTE_ONLY_JS = """
 (function(){
   if (window.__soniqraUnmute) return;
   window.__soniqraUnmute = 1;
+  if (!window.__soniqraUserActionWatch) {
+    window.__soniqraUserActionWatch = 1;
+    ['touchend','click','keydown'].forEach(function(ev){
+      document.addEventListener(ev, function(){
+        window.__soniqraLastUserAction = Date.now();
+      }, true);
+    });
+  }
   // The Short on screen is the one whose centre is closest to the
   // viewport centre. Only that one may sound: playing every <video>
   // (20051) kept the previous Short audible after stepping down, and
@@ -838,11 +891,13 @@ private const val UNMUTE_ONLY_JS = """
           }
         });
         v.addEventListener('pause', function(){
-          // Only the visible Short's pause is the user's pause;
-          // off-screen ones are paused by us / by the feed itself.
+          // Only the visible Short's explicit pause is the user's;
+          // off-screen ones are paused by us / by the feed, and a
+          // rotation pause has no user action before it (20061).
           if (window.__soniqraWasPlaying && !window.__soniqraInAd &&
               !v.ended && v === window.__soniqraVisibleVideo()) {
-            window.__soniqraUserPaused = true;
+            window.__soniqraUserPaused =
+              Date.now() - (window.__soniqraLastUserAction || 0) < 1200;
           }
         });
       }
@@ -944,8 +999,53 @@ private const val SHORTS_TOGGLE_JS = """
     var pr = v.play(); if (pr) pr.catch(function(){});
   } else {
     window.__soniqraUserPaused = true;
+    window.__soniqraLastUserAction = Date.now();
     v.pause();
   }
+})();
+"""
+
+// Rotation / re-attach (20061): force the page to relayout at the
+// new box size, correct a video element left at the old orientation's
+// size (small and centred), and resume playback that the rotation
+// paused. An explicit user pause before rotating is respected:
+// __soniqraUserPaused is only set by real user actions now.
+private const val RESIZE_RESUME_JS = """
+(function(){
+  function fix(){
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    try { window.dispatchEvent(new Event('orientationchange')); } catch (e) {}
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+    var shorts = location.pathname.indexOf('/shorts/') >= 0;
+    var playerEl = document.querySelector(
+      '.html5-video-player,#player,ytm-player,.player-container');
+    if (playerEl && !shorts) {
+      playerEl.style.setProperty('width', '100%', 'important');
+      playerEl.style.setProperty('max-width', '100%', 'important');
+    }
+    document.querySelectorAll('video').forEach(function(v){
+      if (!shorts && playerEl) {
+        var pr = playerEl.getBoundingClientRect();
+        var vr = v.getBoundingClientRect();
+        if (pr.width > 0 && vr.width > 0 && vr.width < pr.width * 0.92) {
+          v.style.setProperty('width', '100%', 'important');
+          v.style.setProperty('height', '100%', 'important');
+          v.style.setProperty('left', '0', 'important');
+          v.style.setProperty('top', '0', 'important');
+          v.style.setProperty('object-fit', 'contain', 'important');
+        }
+      }
+      if (v.paused && !window.__soniqraUserPaused &&
+          window.__soniqraWasPlaying && !v.ended &&
+          !window.__soniqraInAd) {
+        var p = v.play(); if (p) p.catch(function(){});
+      }
+    });
+  }
+  fix();
+  setTimeout(fix, 300);
+  setTimeout(fix, 800);
+  setTimeout(fix, 1600);
 })();
 """
 
