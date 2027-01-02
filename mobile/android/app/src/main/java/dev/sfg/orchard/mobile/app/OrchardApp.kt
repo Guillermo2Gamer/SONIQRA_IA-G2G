@@ -250,6 +250,13 @@ fun OrchardApp(viewModel: OrchardViewModel) {
         dev.sfg.orchard.mobile.model.LocalMaxActive provides maxActive,
         dev.sfg.orchard.mobile.model.LocalQobuzAlbumQuality provides albumQualityLoader,
     ) {
+        // System PiP (20057): only the video, no island/hints/feed.
+        if (dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.inPip.value) {
+            dev.sfg.orchard.mobile.ui.screens.SoniqraPipSurface(
+                onResolveVideo = viewModel::resolveVideoStream,
+            )
+            return@CompositionLocalProvider
+        }
         // Gamepad shortcuts, labelled by the tiny hint bar: LB/RB switch
         // tabs, Y opens search, X play/pause, B goes back. D-pad + A are
         // the normal Compose focus/click path.

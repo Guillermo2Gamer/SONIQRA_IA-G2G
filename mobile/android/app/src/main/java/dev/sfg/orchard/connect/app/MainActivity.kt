@@ -105,6 +105,8 @@ class MainActivity : FragmentActivity() {
             runCatching {
                 val builder = android.app.PictureInPictureParams.Builder()
                     .setAspectRatio(android.util.Rational(16, 9))
+                dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState
+                    .pipBounds?.let { builder.setSourceRectHint(it) }
                 if (Build.VERSION.SDK_INT >= 31) {
                     builder.setAutoEnterEnabled(true)
                     builder.setSeamlessResizeEnabled(true)
@@ -114,6 +116,16 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        dev.sfg.orchard.mobile.ui.screens.SoniqraVideoState.inPip.value =
+            isInPictureInPictureMode
+        if (!isInPictureInPictureMode) hideSystemStatusBar()
+    }
+
     override fun onPause() {
         super.onPause()
         // Background playback (20055): keep the web player alive and
@@ -121,6 +133,10 @@ class MainActivity : FragmentActivity() {
         // paused it. Native playback is kept by its foreground
         // service; this is the YouTube web fallback.
         if (dev.sfg.orchard.mobile.ui.screens.soniqraVideoPlaying()) {
+            // 20057: service from the activity too; the composition
+            // loop stops when paused, so background sound died.
+            dev.sfg.orchard.mobile.playback.SoniqraVideoService
+                .setActive(this, true)
             runCatching {
                 dev.sfg.orchard.mobile.ui.screens.SoniqraWebWarm.active?.apply {
                     onResume()

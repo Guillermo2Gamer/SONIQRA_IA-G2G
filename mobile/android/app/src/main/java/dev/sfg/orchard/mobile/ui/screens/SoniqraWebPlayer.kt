@@ -332,8 +332,22 @@ internal fun YouTubeWebPlayer(
                     }
                     webView = this
                     SoniqraWebWarm.active = this
-                    tag = videoId
-                    loadWatchPage(videoId, shorts)
+                    if (tag != videoId) {
+                        tag = videoId
+                        loadWatchPage(videoId, shorts)
+                    } else {
+                        // Same video re-attached (PiP in/out, rotation):
+                        // never reload (that lost position and showed
+                        // black); just resume unless user paused.
+                        onResume()
+                        evaluateJavascript(
+                            "(function(){document.querySelectorAll('video')" +
+                                ".forEach(function(v){if(v.paused&&" +
+                                "!window.__soniqraUserPaused){" +
+                                "var p=v.play();if(p)p.catch(function(){});}});})()",
+                            null,
+                        )
+                    }
                 }
             },
             update = { view ->
@@ -385,17 +399,23 @@ internal object SoniqraWebWarm {
     }
 
     fun park(view: WebView) {
-        if (active === view) active = null
-        view.evaluateJavascript(
-            "document.querySelectorAll('video').forEach(function(v){v.pause();});",
-            null,
-        )
+        // 20057: re-attaching for PiP/background must not pause the
+        // sound; only park-pause when no video is meant to play.
+        val keepPlaying = SoniqraVideoState.inPip.value ||
+            SoniqraVideoState.playingId.value != null
+        if (!keepPlaying) {
+            if (active === view) active = null
+            view.evaluateJavascript(
+                "document.querySelectorAll('video').forEach(function(v){v.pause();});",
+                null,
+            )
+        }
         (view.parent as? android.view.ViewGroup)?.removeView(view)
         // A parked page keeps its JS timers and decoder warm; pausing
         // the view stops that background work from stealing frames
         // from the rest of the app while it waits for the next video.
-        view.onPause()
-        if (parked == null) parked = view else view.destroy()
+        if (!keepPlaying) view.onPause()
+        if (parked == null) parked = view else if (!keepPlaying) view.destroy() else parked = view
     }
 
     @SuppressLint("SetJavaScriptEnabled")

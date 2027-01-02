@@ -59,6 +59,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -121,6 +123,10 @@ internal object SoniqraVideoState {
     val playingTab = mutableStateOf(0)
     /** Floating mini player shown after leaving the video's category. */
     val floating = mutableStateOf(false)
+    /** True in system PiP: only the video shows, no chrome/island/hints. */
+    val inPip = mutableStateOf(false)
+    /** Player bounds for PiP sourceRectHint. */
+    @Volatile var pipBounds: android.graphics.Rect? = null
     /** True while the YouTube web fallback is really playing. */
     val webPlaying = mutableStateOf(false)
     val playingFromRelevant = mutableStateOf(false)
@@ -1275,7 +1281,7 @@ private fun VideoGrid(
     // No animateContentSize on the whole grid: animating its layout
     // on every feed/player change made scroll fight the animation.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = when { maxWidth >= 980.dp -> 5; maxWidth >= 680.dp -> 4; maxWidth >= 500.dp -> 3; else -> 2 }
+        val columns = when { maxWidth >= 980.dp -> 5; maxWidth >= 680.dp -> 4; maxWidth >= 500.dp -> 3; else -> 1 }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             videos.chunked(columns).forEachIndexed { rowIndex, rowItems ->
               key(rowIndex.toString() + "_" + (rowItems.firstOrNull()?.let { videoEmbedId(it) } ?: "row")) {
@@ -1668,7 +1674,8 @@ private fun NativeVideoPlayer(
     }
 
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color.Black),
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color.Black)
+            .onGloballyPositioned { c -> val b=c.boundsInWindow(); SoniqraVideoState.pipBounds=android.graphics.Rect(b.left.toInt(),b.top.toInt(),b.right.toInt(),b.bottom.toInt()) },
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -1968,6 +1975,28 @@ private fun NativeVideoPlayer(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** System PiP surface (20057): ONLY the video, full-bleed. Before,
+ * the whole activity (island, gamepad hints, feed) shrank into the
+ * PiP window and the video was a black speck / invisible. */
+@Composable
+internal fun SoniqraPipSurface(
+    onResolveVideo: (suspend (String) -> List<dev.sfg.orchard.mobile.playback.VideoStreams>)?,
+) {
+    val playingId by SoniqraVideoState.playingId
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val id = playingId
+        if (id != null) {
+            CompositionLocalProvider(LocalVideoResolver provides onResolveVideo) {
+                NativeVideoPlayer(
+                    id,
+                    modifier = Modifier.fillMaxSize(),
+                    showControls = false,
+                )
             }
         }
     }
