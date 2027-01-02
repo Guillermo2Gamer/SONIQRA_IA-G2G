@@ -125,7 +125,7 @@ internal object OrchardWidgetRenderer {
                 roundedArtwork(artwork, artworkPx(context, if (expanded) 118 else 56)),
             )
         } else {
-            views.setImageViewResource(R.id.widget_artwork, R.drawable.ic_widget_orchard)
+            views.setImageViewResource(R.id.widget_artwork, R.drawable.ic_launcher_foreground)
         }
         views.setTextViewText(
             R.id.widget_eyebrow,
@@ -236,7 +236,7 @@ internal object OrchardWidgetRenderer {
                 if (bitmap != null) {
                     views.setImageViewBitmap(covers[index], roundedArtwork(bitmap, artworkPx(context, 58)))
                 } else {
-                    views.setImageViewResource(covers[index], R.drawable.ic_widget_orchard)
+                    views.setImageViewResource(covers[index], R.drawable.ic_launcher_foreground)
                 }
                 views.setTextViewText(labels[index], track.title)
                 views.setContentDescription(
